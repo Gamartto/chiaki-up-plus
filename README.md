@@ -114,6 +114,42 @@ name and the FileProvider authority was hardcoded, so a second package crashed o
 start or collided with the installed one. `scripts/prepare-build.sh` covers the
 toolchain side (oboe under clang 21, nanopb under protobuf 4).
 
+## Diagnostics
+
+The app can wreck its own video on purpose, and that is a feature: when the picture
+breaks up, the useful question is whether the fault is the network, the console or the
+client, and waiting for a bad connection to happen is not a way to answer it.
+
+**A loss simulator.** Settings → Diagnostics has a master switch and a value. Both
+have to agree before anything happens: the switch alone does nothing, and a value
+without the switch does nothing. With it armed, one in every N video packets is thrown
+away before the frame processor sees them, so 40 is about 2.5 % loss and 15 about
+6.7 %. The change applies to the session that is running, without reconnecting, and
+the master switch is off by default because a slider left at 40 would otherwise damage
+every session.
+
+**A second line in the overlay.** With diagnostics on, the statistics overlay (L1 +
+R1 + Start, or automatically when the simulation is armed) grows a second line:
+
+```
+18.4 Mbps · 2.1% lost · 12 ms
+IDR 2/2 · fec 27 · gaps 5 · kf 12 · last 240 ms · sim 1/41
+```
+
+- `IDR answered/sent`: how often the client asked the console for a keyframe and how
+  often one actually arrived.
+- `fec`: frames that arrived with failed forward error correction.
+- `gaps`: runs of whole frames that never arrived.
+- `kf`: keyframes the console sent, whether asked for or not.
+- `last`: how long the last repair took, measured to the keyframe and not to the next
+  frame that happened to decode.
+- `sim`: the packet drop rate in force.
+
+If requests go out and no keyframe comes back, the line says `console ignores IDR`
+instead of leaving the numbers to be interpreted. That is the sentence this paragraph
+was written to make possible: the build answers on screen, and nobody has to collect
+log files to find out what happened.
+
 ## Bugs fixed on the way
 
 Reviewing the code turned up defects that were not ours and are still in upstream,

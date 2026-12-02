@@ -190,6 +190,10 @@ typedef struct chiaki_session_t
 		bool enable_dualsense;
 	} connect_info;
 
+	// Set by the client, applied by the stream connection when it creates the video
+	// receiver: the receiver does not exist yet when the session is configured.
+	unsigned int artificial_video_loss;
+
 	ChiakiTarget target;
 
 	uint8_t nonce[CHIAKI_RPCRYPT_KEY_SIZE];
@@ -239,6 +243,16 @@ CHIAKI_EXPORT void chiaki_session_fini(ChiakiSession *session);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_start(ChiakiSession *session);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_stop(ChiakiSession *session);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_join(ChiakiSession *session);
+/**
+ * Ask the console for a keyframe right now.
+ */
+CHIAKI_EXPORT ChiakiErrorCode chiaki_session_request_idr(ChiakiSession *session);
+
+/**
+ * Drop one in every \p every_n video packets before the frame processor sees them.
+ * 0 disables it. A test aid: it makes network artefacts reproducible on demand.
+ */
+CHIAKI_EXPORT void chiaki_session_set_artificial_video_loss(ChiakiSession *session, unsigned int every_n);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_set_controller_state(ChiakiSession *session, ChiakiControllerState *state);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_set_login_pin(ChiakiSession *session, const uint8_t *pin, size_t pin_size);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_goto_bed(ChiakiSession *session);

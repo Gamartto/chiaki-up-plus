@@ -49,6 +49,14 @@ class Preferences(context: Context)
 	}
 
 	private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
+
+	// The activity needs to react to a change while a session is running; the default
+	// preferences object is kept private so it does not leak to every caller.
+	fun registerListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+		sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+
+	fun unregisterListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+		sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener)
 	private val sharedPreferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
 		when(key)
 		{
@@ -113,7 +121,18 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getInt(rumbleStrengthKey, 100).coerceIn(0, 150)
 		set(value) { sharedPreferences.edit().putInt(rumbleStrengthKey, value.coerceIn(0, 150)).apply() }
 
-	// Diagnostics: 0 disables it, N drops one in every N video packets.
+	// Diagnostics: the master switch has to be on AND the value above zero. Two keys,
+	// on purpose: an app that damages its own video because a slider was left at 40 is
+	// a bug nobody would forgive.
+	val diagnosticsEnabledKey get() = resources.getString(R.string.preferences_diagnostics_enabled_key)
+	var diagnosticsEnabled
+		get() = sharedPreferences.getBoolean(diagnosticsEnabledKey, false)
+		set(value) { sharedPreferences.edit().putBoolean(diagnosticsEnabledKey, value).apply() }
+
+	// Effective value: the simulation only happens when the master switch allows it.
+	val artificialLossActiveEveryN get() = if(diagnosticsEnabled) artificialLossEveryN else 0
+
+	// 0 disables it, N drops one in every N video packets.
 	val artificialLossKey get() = resources.getString(R.string.preferences_artificial_loss_key)
 	var artificialLossEveryN
 		get() = sharedPreferences.getInt(artificialLossKey, 0).coerceIn(0, 200)

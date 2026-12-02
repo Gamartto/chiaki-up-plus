@@ -96,6 +96,9 @@
     <string name="preferences_ps_combo_title">Controller Shortcuts</string>
     <string name="preferences_ps_combo_summary">Start + Select presses the PS button. L1 + R1 + Start shows the stream statistics. Options, Share, L1 and R1 still work on their own.</string>
     <string name="preferences_diagnostics_title">Diagnostics</string>
+    <string name="preferences_diagnostics_enabled_title">Enable diagnostics</string>
+    <string name="preferences_diagnostics_enabled_summary">Master switch for the tools below. While it is off nothing is simulated and no counters are shown, even if a value is set.</string>
+    <string name="preferences_diagnostics_enabled_key">diagnostics_enabled</string>
     <string name="preferences_artificial_loss_title">Simulate packet loss</string>
     <string name="preferences_artificial_loss_summary">Drops one out of every N video packets to reproduce network artefacts on purpose. 0 disables it; applies to the next session.</string>
     <string name="preferences_artificial_loss_key">artificial_loss_every_n</string>

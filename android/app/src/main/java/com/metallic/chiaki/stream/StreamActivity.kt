@@ -110,6 +110,24 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			showOverlay()
 		}
 
+		// The simulation is worth nothing if changing it forces a reconnect: apply it to
+		// the running session as soon as the slider moves.
+		lossSimulationListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
+			if(key == Preferences(this).artificialLossKey || key == Preferences(this).diagnosticsEnabledKey)
+			{
+				viewModel.session.setArtificialLoss(Preferences(this).artificialLossActiveEveryN)
+				if(Preferences(this).diagnosticsEnabled)
+					viewModel.setStatsEnabled(true)
+			}
+		}
+		Preferences(this).registerListener(lossSimulationListener!!)
+
+		// A diagnostic session shows its own numbers: if the loss simulation is armed,
+		// the statistics come up without the L1 + R1 + Start combination, so the build
+		// answers on screen instead of in a log file.
+		if(Preferences(this).artificialLossActiveEveryN > 0)
+			viewModel.setStatsEnabled(true)
+
 		viewModel.statsEnabled.observe(this, Observer {
 			// Syncing the switch must not look like the user flipping it: the
 			// listener below shows the overlay, which then stayed on screen.
@@ -188,6 +206,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	// the console finishes releasing it, so retry quietly before showing the dialog.
 	private var rpInUseRetries = 0
 	private val reconnectHandler = Handler(Looper.getMainLooper())
+	private var lossSimulationListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 	private var suppressSwitchCallback = false
 	private val statsHandler = Handler(Looper.getMainLooper())
 	private var statsLastSample = 0L
@@ -404,7 +423,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val slider = Slider(this).apply {
 			valueFrom = 0f
 			valueTo = 100f
-			stepSize = 5f
+			// 1 Mbps steps: the settings field accepts any number, and a coarser grid
+			// here silently rounded 43 up to 45 the moment the dialog was confirmed.
+			stepSize = 1f
 			val current = currentBitrateMbps()
 			value = if(current <= 0) 0f else current.toFloat().coerceIn(5f, 100f)
 		}
@@ -505,6 +526,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val received = stats[1]
 		val lost = stats[2]
 		val rttMs = if(stats.size > 3) stats[3] / 1000.0 else 0.0
+		val idrRequests = if(stats.size > 4) stats[4] else 0L
+		val fecFailures = if(stats.size > 5) stats[5] else 0L
+		val frameGaps = if(stats.size > 6) stats[6] else 0L
+		val lastRecoveryMs = if(stats.size > 7) stats[7] else 0L
+		val keyframes = if(stats.size > 8) stats[8] else 0L
+		val idrRecovered = if(stats.size > 9) stats[9] else 0L
 
 		if(statsLastSample == 0L)
 		{
@@ -525,7 +552,26 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val total = dReceived + dLost
 		val loss = if(total > 0) dLost * 100.0 / total else 0.0
 
-		binding.statsText.text = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs)
+		val line = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs)
+
+		// Second line only for diagnostics: the loss simulation armed, or verbose logging
+		// on. In an ordinary session the overlay stays one clean line, because these
+		// counters are a tool for testing, not something a player needs to read.
+		val diagnostics = Preferences(this).diagnosticsEnabled || Preferences(this).logVerbose
+		val detail = StringBuilder()
+		if(diagnostics && (idrRequests > 0 || fecFailures > 0 || frameGaps > 0))
+			detail.append(String.format(Locale.US, "\nIDR %d/%d · fec %d · gaps %d · kf %d", idrRecovered, idrRequests, fecFailures, frameGaps, keyframes))
+		if(diagnostics && lastRecoveryMs > 0)
+			detail.append(String.format(Locale.US, " · last %d ms", lastRecoveryMs))
+		// The verdict, not just the numbers: if requests went out and none came back as a
+		// keyframe, this console ignores the message and the feature is dead weight.
+		if(diagnostics && idrRequests >= 3 && idrRecovered == 0L)
+			detail.append(" · console ignores IDR")
+		val simulatedLoss = Preferences(this).artificialLossActiveEveryN
+		if(simulatedLoss > 0)
+			detail.append(String.format(Locale.US, " · sim 1/%d", simulatedLoss))
+
+		binding.statsText.text = line + detail
 
 		statsLastSample = now
 		statsLastBytes = bytes
@@ -572,6 +618,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	override fun onDestroy()
 	{
+		lossSimulationListener?.let { Preferences(this).unregisterListener(it) }
+		lossSimulationListener = null
 		reconnectHandler.removeCallbacksAndMessages(null)
 		super.onDestroy()
 		controlsDisposable.dispose()

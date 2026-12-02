@@ -283,6 +283,22 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_stop(ChiakiSession *session)
 	return CHIAKI_ERR_SUCCESS;
 }
 
+CHIAKI_EXPORT void chiaki_session_set_artificial_video_loss(ChiakiSession *session, unsigned int every_n)
+{
+	session->artificial_video_loss = every_n;
+	// The receiver only exists once the session thread is running; if it is already
+	// there, apply it now, otherwise the stream connection picks it up on creation.
+	if(session->stream_connection.video_receiver)
+		chiaki_video_receiver_set_artificial_loss(session->stream_connection.video_receiver, every_n);
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_session_request_idr(ChiakiSession *session)
+{
+	if(!session->stream_connection.video_receiver)
+		return CHIAKI_ERR_UNINITIALIZED;
+	return stream_connection_send_idr_request(&session->stream_connection);
+}
+
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_join(ChiakiSession *session)
 {
 	return chiaki_thread_join(&session->session_thread, NULL);

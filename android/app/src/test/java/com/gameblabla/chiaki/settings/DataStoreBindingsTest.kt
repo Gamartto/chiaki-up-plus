@@ -83,8 +83,12 @@ class DataStoreBindingsTest
 		store.putBoolean(preferences.hiddenPsEnabledKey, true)
 		assertTrue(store.getBoolean(preferences.hiddenPsEnabledKey, false))
 
-		store.putInt(preferences.bitrateKey, 45000)
-		assertEquals(45000, store.getInt(preferences.bitrateKey, 0))
+		// The bitrate field is text in the UI and an Int in storage: the text has to
+		// come back as text and land as a number, which is the whole point of the
+		// conversion sitting between them.
+		store.putString(preferences.bitrateKey, "45")
+		assertEquals("45", store.getString(preferences.bitrateKey, null))
+		assertEquals(45000, preferences.bitrate)
 
 		store.putString(preferences.touchpadOverlayKey, "never")
 		assertEquals("never", store.getString(preferences.touchpadOverlayKey, null))

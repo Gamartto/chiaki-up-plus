@@ -8,6 +8,7 @@
 #include <chiaki/log.h>
 #include <chiaki/session.h>
 #include <chiaki/packetstats.h>
+#include <chiaki/videoreceiver.h>
 #include <chiaki/discoveryservice.h>
 #include <chiaki/regist.h>
 
@@ -441,26 +442,38 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	uint64_t packets_received = 0, packets_lost = 0;
 	chiaki_packet_stats_get(&session->session.stream_connection.packet_stats, false, &packets_received, &packets_lost);
 
-	jlong values[4];
+	/* Recovery counters: what broke, how often a keyframe was asked for and how long
+	 * the last repair took. Read here so the debug overlay can show them on screen
+	 * instead of making anyone dig through log files. */
+	ChiakiVideoReceiverDebug debug = { 0 };
+	if(session->session.stream_connection.video_receiver)
+		chiaki_video_receiver_get_debug(session->session.stream_connection.video_receiver, &debug);
+
+	jlong values[10];
 	values[0] = (jlong)bytes;
 	values[1] = (jlong)packets_received;
 	values[2] = (jlong)packets_lost;
 	values[3] = (jlong)session->session.rtt_us;
+	values[4] = (jlong)debug.idr_requests;
+	values[5] = (jlong)debug.fec_failures;
+	values[6] = (jlong)debug.frame_gaps;
+	values[7] = (jlong)debug.last_recovery_ms;
+	values[8] = (jlong)debug.keyframes_seen;
+	values[9] = (jlong)debug.idr_recovered;
 
-	jlongArray arr = (*env)->NewLongArray(env, 4);
+	jlongArray arr = (*env)->NewLongArray(env, 10);
 	if(arr)
-		(*env)->SetLongArrayRegion(env, arr, 0, 4, values);
+		(*env)->SetLongArrayRegion(env, arr, 0, 10, values);
 	return arr;
 }
 
 JNIEXPORT void JNICALL JNI_FCN(sessionSetArtificialLoss)(JNIEnv *env, jobject obj, jlong ptr, jint every_n)
 {
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
-	// The receiver hangs off the stream connection and assembles frames before the
-	// decoder sees them.
-	if(session->session.stream_connection.video_receiver)
-		chiaki_video_receiver_set_artificial_loss(session->session.stream_connection.video_receiver,
-				(unsigned int)(every_n > 0 ? every_n : 0));
+	// Stored on the session: the video receiver does not exist this early, and the
+	// stream connection applies it when it creates one. The log belongs there too,
+	// so it only says "loss" when the loss is real.
+	chiaki_session_set_artificial_video_loss(&session->session, (unsigned int)(every_n > 0 ? every_n : 0));
 }
 
 JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardText)(JNIEnv *env, jobject obj, jlong ptr, jstring text)

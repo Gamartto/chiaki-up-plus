@@ -30,7 +30,37 @@ typedef struct chiaki_video_receiver_t
 	int32_t frame_index_prev_complete; // last frame that has been completely decoded
 	ChiakiFrameProcessor frame_processor;
 	ChiakiPacketStats *packet_stats;
+
+	// Set when a keyframe has been requested and the picture has not recovered
+	// yet, so a burst of failed frames does not turn into a burst of requests.
+	bool waiting_for_idr;
+	uint64_t idr_request_last_ms;
+
+	// Counters for the on-screen diagnostics: what broke, how often it was asked to
+	// repair, and how long the repair took the last time it worked.
+	unsigned int idr_requests;
+	unsigned int fec_failures;
+	unsigned int frame_gaps;
+	unsigned int last_recovery_ms;
+	unsigned int keyframes_seen;
+	unsigned int idr_recovered;
 } ChiakiVideoReceiver;
+
+typedef struct chiaki_video_receiver_debug_t
+{
+	unsigned int idr_requests;
+	unsigned int fec_failures;
+	unsigned int frame_gaps;
+	unsigned int last_recovery_ms;
+	unsigned int keyframes_seen;
+	unsigned int idr_recovered;
+	bool waiting_for_idr;
+} ChiakiVideoReceiverDebug;
+
+/**
+ * Snapshot of the recovery counters, for the debug overlay.
+ */
+CHIAKI_EXPORT void chiaki_video_receiver_get_debug(ChiakiVideoReceiver *video_receiver, ChiakiVideoReceiverDebug *debug);
 
 CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receiver, struct chiaki_session_t *session, ChiakiPacketStats *packet_stats);
 CHIAKI_EXPORT void chiaki_video_receiver_fini(ChiakiVideoReceiver *video_receiver);

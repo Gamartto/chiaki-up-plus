@@ -2,8 +2,8 @@
 
 package com.gameblabla.chiaki.settings
 
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
-import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreference
 import com.gameblabla.chiaki.R
 import org.junit.Assert.assertEquals
@@ -40,15 +40,16 @@ class SettingsScreenTest
 	}
 
 	@Test
-	fun bitrateIsASliderNotATextField()
+	fun bitrateIsATextFieldLikeUpstream()
 	{
+		// It was a slider for a while. The slider persists the value but the library
+		// skips notifyChanged() on that path, so the summary never showed the new
+		// number: the setting changed and the screen said otherwise. Upstream's text
+		// field notifies through the dialog and does not have that problem.
 		val screen = openSettings().preferenceScreen
 		val preference = screen.findPreference<androidx.preference.Preference>("stream_bitrate")
 		assertNotNull("bitrate preference should exist", preference)
-		assertTrue("bitrate should be a slider, was ${preference!!::class.simpleName}", preference is SeekBarPreference)
-		val slider = preference as SeekBarPreference
-		assertEquals(0, slider.min)
-		assertEquals(100000, slider.max)
+		assertTrue("bitrate should be a text field, was ${preference!!::class.simpleName}", preference is EditTextPreference)
 	}
 
 	@Test

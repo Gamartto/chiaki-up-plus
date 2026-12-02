@@ -207,6 +207,16 @@ class StreamSession(
 			textureView.setSurfaceTexture(surfaceTexture)
 	}
 
+	/**
+	 * Applies the loss simulation to the session that is running right now: the value
+	 * is read when a session opens, and waiting for a reconnect to change it makes the
+	 * measurement harder than the fix.
+	 */
+	fun setArtificialLoss(everyN: Int)
+	{
+		session?.setArtificialLoss(everyN)
+	}
+
 	fun setLoginPin(pin: String)
 	{
 		session?.setLoginPin(pin)

@@ -6,6 +6,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Resources
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
@@ -40,7 +42,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.statsAtBottomKey to Binding({ preferences.statsAtBottom }, { v: Boolean -> preferences.statsAtBottom = v }),
 		preferences.touchpadZoneTintKey to Binding({ preferences.touchpadZoneTint }, { v: Boolean -> preferences.touchpadZoneTint = v }),
 		preferences.autoConnectEnabledKey to Binding({ preferences.autoConnectEnabled }, { v: Boolean -> preferences.autoConnectEnabled = v }),
-		preferences.hiddenPsEnabledKey to Binding({ preferences.hiddenPsEnabled }, { v: Boolean -> preferences.hiddenPsEnabled = v })
+		preferences.hiddenPsEnabledKey to Binding({ preferences.hiddenPsEnabled }, { v: Boolean -> preferences.hiddenPsEnabled = v }),
+		preferences.diagnosticsEnabledKey to Binding({ preferences.diagnosticsEnabled }, { v: Boolean -> preferences.diagnosticsEnabled = v })
 	)
 
 	private val strings = mapOf(
@@ -53,6 +56,12 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.codecKey to Binding({ preferences.codec.value }, { v: String ->
 			Preferences.Codec.values().firstOrNull { it.value == v }?.let { preferences.codec = it }
 		}),
+		// The field speaks megabits like every other surface (the summary, the in-stream
+		// dialog); storage keeps kilobits, which is what the protocol wants. Typing 43
+		// used to store 43 kbps and the validator silently raised it to 2000.
+		preferences.bitrateKey to Binding({ preferences.bitrate?.let { (it / 1000).toString() } ?: "" }, { v: String ->
+			preferences.bitrate = v.toIntOrNull()?.let { it * 1000 }
+		}),
 		preferences.touchpadOverlayKey to Binding({ preferences.touchpadOverlay }, { v: String -> preferences.touchpadOverlay = v }),
 		preferences.hiddenPsPositionKey to Binding({ preferences.hiddenPsPosition }, { v: String -> preferences.hiddenPsPosition = v }),
 		preferences.hiddenPsVisibilityKey to Binding({ preferences.hiddenPsVisibility }, { v: String -> preferences.hiddenPsVisibility = v })
@@ -60,7 +69,6 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 
 	private val ints = mapOf(
 		preferences.rumbleStrengthKey to Binding({ preferences.rumbleStrength }, { v: Int -> preferences.rumbleStrength = v }),
-		preferences.bitrateKey to Binding({ preferences.bitrate ?: 0 }, { v: Int -> preferences.bitrate = if(v <= 0) null else v }),
 		preferences.hiddenPsSizeKey to Binding({ preferences.hiddenPsSize }, { v: Int -> preferences.hiddenPsSize = v }),
 		preferences.artificialLossKey to Binding({ preferences.artificialLossEveryN }, { v: Int -> preferences.artificialLossEveryN = v })
 	)
@@ -99,13 +107,19 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		preferenceManager.preferenceDataStore = DataStore(preferences)
 		setPreferencesFromResource(R.xml.preferences, rootKey)
 
-		preferenceScreen.findPreference<androidx.preference.SeekBarPreference>(preferences.bitrateKey)?.let {
-			it.summaryProvider = androidx.preference.Preference.SummaryProvider<androidx.preference.SeekBarPreference> { pref ->
-				val kbps = pref.value
-				if(kbps <= 0)
-					getString(R.string.preferences_bitrate_auto_summary, preferences.bitrateAuto / 1000)
-				else
-					getString(R.string.preferences_bitrate_value_summary, kbps / 1000)
+		preferenceScreen.findPreference<EditTextPreference>(preferences.bitrateKey)?.let {
+			// A text field and not a slider, which is what upstream ships: the slider
+			// persists the value but never asks the row to be redrawn, so the summary
+			// kept showing the old number. The dialog below notifies on its own.
+			val summary = Preference.SummaryProvider<EditTextPreference> {
+				preferences.bitrate?.let { kbps -> getString(R.string.preferences_bitrate_value_summary, kbps / 1000) }
+					?: getString(R.string.preferences_bitrate_auto_summary, preferences.bitrateAuto / 1000)
+			}
+			it.summaryProvider = summary
+			it.setOnBindEditTextListener { editText ->
+				editText.hint = getString(R.string.preferences_bitrate_auto_summary, preferences.bitrateAuto / 1000)
+				editText.inputType = InputType.TYPE_CLASS_NUMBER
+				editText.setText(preferences.bitrate?.let { (it / 1000).toString() } ?: "")
 			}
 		}
 

@@ -154,15 +154,10 @@
             app:summary="%s"
             app:icon="@drawable/ic_fps"/>
 
-        <androidx.preference.SeekBarPreference
+        <EditTextPreference
             app:key="@string/preferences_bitrate_key"
             app:title="@string/preferences_bitrate_title"
-            app:icon="@drawable/ic_bitrate"
-            android:max="100000"
-            app:min="0"
-            app:seekBarIncrement="1000"
-            android:defaultValue="0"
-            app:showSeekBarValue="false" />
+            app:icon="@drawable/ic_bitrate" />
 
         <ListPreference
             app:key="@string/preferences_codec_key"
@@ -188,6 +183,11 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/preferences_diagnostics_title">
+        <SwitchPreference
+            app:key="@string/preferences_diagnostics_enabled_key"
+            app:title="@string/preferences_diagnostics_enabled_title"
+            app:summary="@string/preferences_diagnostics_enabled_summary"
+            android:defaultValue="false" />
         <androidx.preference.SeekBarPreference
             app:key="@string/preferences_artificial_loss_key"
             app:title="@string/preferences_artificial_loss_title"
