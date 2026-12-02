@@ -3,6 +3,25 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## 1.4.0
+
+- **Keyframe on demand.** When a frame arrives with failed FEC, or whole frames are
+  missing, the client asks the console for a keyframe instead of waiting for its own
+  schedule. Verified on hardware: two requests, two keyframes back, the last repair
+  1068 ms after the ask. Requests are capped at one every 500 ms.
+- **The loss simulator now works.** It never applied: the value was stored before the
+  video receiver existed, and the log announced a packet loss that was not happening.
+  It applies to the running session, without reconnecting.
+- **Diagnostics behind a master switch.** The simulation needs the switch on and a
+  value above zero, so a slider left at 40 cannot damage a session. With it on, the
+  stream overlay shows how many keyframes were asked for, how many arrived, how many
+  frames failed FEC, and how long the last repair took.
+- **The bitrate is a text field again,** in megabits, like everything else the user
+  reads. A slider here could not refresh its own summary: the library persists the
+  value and skips the redraw.
+- The in-stream bitrate dialog moves to 1 Mbps steps, so a value typed by hand is no
+  longer rounded up on confirmation.
+
 ## 1.3.1
 
 Fixes found by a review of the native layer. None of them were reachable by using

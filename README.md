@@ -73,6 +73,13 @@ coordinates, so the tint is a visual aid, not a new protocol feature.
 
 ![Touchpad tint ramp](docs/images/touchpad-tint.png)
 
+**Repair on demand.** Losing packets leaves blocks on screen until a keyframe arrives.
+The receiver notices the damage - a frame with failed FEC, or a run of frames that never
+arrived - and asks the console for a keyframe instead of waiting for its own schedule.
+One request every 500 ms at most, and the picture heals without leaving the session.
+The [Diagnostics](#diagnostics) section explains how to reproduce the failure and watch
+the repair.
+
 **Invisible PS button.** For handhelds whose controller has no PS key: a hit area
 along the screen edge that sends the same 80 ms tap as Start + Select. Quarter
 circles in the four corners, half circles at the middle of the top and bottom
