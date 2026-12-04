@@ -3,6 +3,15 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## 1.4.1
+
+- **The keyframe request is off.** It worked - the console answered 2 of 2 - but on a
+  real session the repairs were suspected of feeding the problem: a keyframe is a large
+  frame, asking for them repeatedly while the link is already failing can make the
+  congestion it is meant to repair. The requests are gone, the counters stay, and this
+  version exists to tell those two apart on the hardware.
+- Everything else from 1.4.0 is untouched.
+
 ## 1.4.0
 
 - **Keyframe on demand.** When a frame arrives with failed FEC, or whole frames are

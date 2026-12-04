@@ -8,7 +8,6 @@
 #include <string.h>
 
 static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *video_receiver);
-static void chiaki_video_receiver_request_idr(ChiakiVideoReceiver *video_receiver, const char *reason);
 
 CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receiver, struct chiaki_session_t *session, ChiakiPacketStats *packet_stats)
 {
@@ -132,9 +131,6 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 			// and until now this path told the console about the gap but never asked
 			// it for the one thing that repairs it.
 			video_receiver->frame_gaps++;
-			char reason[64];
-			snprintf(reason, sizeof(reason), "Frames %d to %d are missing", (int)next_frame_expected, (int)(frame_index - 1));
-			chiaki_video_receiver_request_idr(video_receiver, reason);
 		}
 
 		video_receiver->frame_index_cur = frame_index;
@@ -151,9 +147,6 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 			chiaki_video_receiver_flush_frame(video_receiver);
 	}
 }
-
-// Minimum gap between keyframe requests while the picture is still broken.
-#define IDR_REQUEST_INTERVAL_MS 500
 
 
 // A keyframe is the only thing that repairs the picture, and "the next frame decoded
@@ -192,27 +185,6 @@ static bool frame_is_keyframe(ChiakiVideoReceiver *video_receiver, const uint8_t
 	return false;
 }
 
-// Ask for a keyframe, at most once per interval while the picture stays broken.
-// Shared by the two ways a stream gets corrupted: a frame that arrives with failed
-// FEC, and a gap where whole frames never arrived.
-static void chiaki_video_receiver_request_idr(ChiakiVideoReceiver *video_receiver, const char *reason)
-{
-	uint64_t now = chiaki_time_now_monotonic_ms();
-	if(video_receiver->waiting_for_idr && now - video_receiver->idr_request_last_ms < IDR_REQUEST_INTERVAL_MS)
-		return;
-
-	ChiakiErrorCode err = stream_connection_send_idr_request(&video_receiver->session->stream_connection);
-	if(err == CHIAKI_ERR_SUCCESS)
-	{
-		video_receiver->waiting_for_idr = true;
-		video_receiver->idr_request_last_ms = now;
-		video_receiver->idr_requests++;
-		CHIAKI_LOGW(video_receiver->log, "%s, requested a keyframe", reason);
-	}
-	else
-		CHIAKI_LOGW(video_receiver->log, "%s, and the keyframe request failed: %s", reason, chiaki_error_string(err));
-}
-
 #define FLUSH_CORRUPT_FRAMES
 
 static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *video_receiver)
@@ -241,9 +213,6 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 		// keyframe. The console sends one on its own schedule, which can be seconds
 		// away; ask for it instead of waiting.
 		video_receiver->fec_failures++;
-		char reason[64];
-		snprintf(reason, sizeof(reason), "Frame %d arrived incomplete", (int)video_receiver->frame_index_cur);
-		chiaki_video_receiver_request_idr(video_receiver, reason);
 	}
 	else if(frame_is_keyframe(video_receiver, frame, frame_size))
 	{
