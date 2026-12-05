@@ -17,7 +17,8 @@ add_executable(chiaki-unit
 		regist.c
 		lossrecovery.c
 		bitstream.c
-		packetstats.c)
+		packetstats.c
+		audiobacklog.c)
 
 target_link_libraries(chiaki-unit chiaki-lib munit)
 

@@ -38,7 +38,8 @@ set(HEADER_FILES
 		include/chiaki/opusdecoder.h
 		include/chiaki/orientation.h
 		include/chiaki/lossrecovery.h
-		include/chiaki/bitstream.h)
+		include/chiaki/bitstream.h
+		include/chiaki/audiobacklog.h)
 
 set(SOURCE_FILES
 		src/common.c

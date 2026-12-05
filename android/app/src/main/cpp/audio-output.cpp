@@ -4,6 +4,7 @@
 
 #include "circular-buf.hpp"
 
+#include <chiaki/audiobacklog.h>
 #include <chiaki/log.h>
 #include <chiaki/thread.h>
 
@@ -38,6 +39,9 @@ struct AudioOutput
 	oboe::ManagedStream stream;
 	AudioOutputCallback stream_callback;
 	AudioBuffer buf;
+	// Bytes in buf, and the watch on delay that would otherwise never drain.
+	std::atomic<size_t> queued{0};
+	ChiakiAudioBacklog backlog{};
 
 	// Kept so the stream can be rebuilt after a route change (headphones
 	// plugged in or pulled out) without asking the session for new settings.
@@ -68,6 +72,8 @@ oboe::Result AudioOutput::Open(bool exclusive)
 		->setCallback(&stream_callback);
 
 	stream.reset();
+	// No callback is running here.
+	chiaki_audio_backlog_reset(&backlog);
 
 	auto result = builder.openManagedStream(stream);
 	if(result != oboe::Result::OK)
@@ -163,7 +169,10 @@ extern "C" void android_chiaki_audio_output_frame(int16_t *buf, size_t samples_c
 	auto ao = reinterpret_cast<AudioOutput *>(audio_output);
 
 	size_t buf_size = samples_count * sizeof(int16_t);
+	// Counted before pushing so the playback side can never take more than is counted.
+	ao->queued.fetch_add(buf_size);
 	size_t pushed = ao->buf.Push(reinterpret_cast<uint8_t *>(buf), buf_size);
+	ao->queued.fetch_sub(buf_size - pushed);
 	if(pushed < buf_size)
 		CHIAKI_LOGW(ao->log, "Audio Output Buffer Overflow!");
 }
@@ -183,7 +192,19 @@ oboe::DataCallbackResult AudioOutputCallback::onAudioReady(oboe::AudioStream *st
 	auto buf = reinterpret_cast<uint8_t *>(audio_data);
 
 	size_t buf_size_delivered = audio_output->buf.Pop(buf, buf_size_requested);
-	//CHIAKI_LOGW(audio_output->log, "Delivered %llu", (unsigned long long)buf_size_delivered);
+	size_t queued = audio_output->queued.fetch_sub(buf_size_delivered) - buf_size_delivered;
+
+	size_t drop = chiaki_audio_backlog_update(&audio_output->backlog, queued, buf_size_requested,
+			static_cast<unsigned int>(stream->getSampleRate()), static_cast<unsigned int>(stream->getChannelCount()));
+	while(drop > 0)
+	{
+		uint8_t scratch[BUFFER_CHUNK_SIZE];
+		size_t popped = audio_output->buf.Pop(scratch, drop < sizeof(scratch) ? drop : sizeof(scratch));
+		if(!popped)
+			break;
+		audio_output->queued.fetch_sub(popped);
+		drop -= popped;
+	}
 
 	if(buf_size_delivered < buf_size_requested)
 	{

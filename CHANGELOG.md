@@ -13,6 +13,8 @@ each entry says which upstream release it was rebased on.
   for a busy decoder before dropping a frame.
 - Fixed: duplicated or late audio packets were reported to the console as heavy loss.
 - Diagnostics overlay shows lost and repaired references and late packets.
+- Fixed: audio stayed delayed after a network stall; L2/R2 sent as buttons waited for the
+  next input; triggers reported on the brake/gas axes were ignored.
 - PS4 streams are always H.264, and keyframes are detected correctly.
 - Fixed: accents in the console keyboard, keyboard cancel, reconnect reopening in the
   background, stuck buttons, duplicated consoles on import, autoconnect running after

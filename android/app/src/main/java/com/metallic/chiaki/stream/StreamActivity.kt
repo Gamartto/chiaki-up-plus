@@ -750,6 +750,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		{
 			is StreamStateQuit ->
 			{
+				rumble.stop()
+				watchdogHandler.removeCallbacks(videoWatchdog)
 				if(dialogContents != StreamQuitDialog)
 				{
 					if(state.reason.isRemotePlayInUse && rpInUseRetries < RP_IN_USE_MAX_RETRIES)
