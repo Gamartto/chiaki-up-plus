@@ -32,8 +32,8 @@ class ImportSettingsTest
 			listOf(SerializedRegisteredHost(registered)),
 			listOf(SerializedManualHost("192.168.1.10", MacAddress(42L))))
 
-		db.importDao().import(settings)
-		db.importDao().import(settings)
+		db.importDao().importAll(settings)
+		db.importDao().importAll(settings)
 
 		assertEquals(1, db.registeredHostDao().getAll().blockingFirst().size)
 		assertEquals(listOf("192.168.1.10"), db.importDao().manualHostAddresses())

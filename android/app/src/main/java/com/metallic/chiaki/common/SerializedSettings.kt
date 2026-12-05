@@ -284,7 +284,7 @@ abstract class ImportDao
 	// Importing the same file twice must not duplicate consoles: a known MAC is
 	// updated in place (manual hosts keep pointing at it) and a known address skipped.
 	@Transaction
-	open fun import(settings: SerializedSettings)
+	open fun importAll(settings: SerializedSettings)
 	{
 		val imported = settings.registeredHosts.distinctBy { it.serverMac.value }
 		val known = if(imported.isEmpty()) listOf() else registeredHostsByMac(imported.map { it.serverMac })
@@ -327,4 +327,4 @@ abstract class ImportDao
 	}
 }
 
-private fun ImportDao.importCompletable(settings: SerializedSettings) = Completable.fromCallable { import(settings) }
+private fun ImportDao.importCompletable(settings: SerializedSettings) = Completable.fromCallable { importAll(settings) }
