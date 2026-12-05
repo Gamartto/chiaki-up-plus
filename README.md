@@ -193,7 +193,16 @@ the upstream number. The upstream base of each release is stated in the release
 notes and in the commit history, since a rebase can move it without this fork's
 own version changing. Inside the app, the version shown is the fork version, with
 `-side` appended for the `sideapk` flavour. Tags derive `versionCode` from the version
-(1.5.0 is 10500); other builds use the defaults in `android/app/build.gradle`.
+(1.6.0 is 10600); other builds use the defaults in `android/app/build.gradle`.
+
+**A tag is the publish button.** Any tag matching `v*` runs the workflow, builds both
+flavours and publishes a GitHub release with the APKs, without asking anyone. Tag only
+when the release is meant to go out. The next version must always be greater than the
+last one: Android refuses to install a build whose `versionCode` is lower, so a mistake
+here is a release nobody can install over the previous one.
+
+Working rule for new changes: branch from `main`, never reuse a version, and leave the
+tag for the moment the release is approved.
 
 ## Install
 
