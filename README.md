@@ -184,8 +184,7 @@ so they are worth naming:
 
 What the review found and has **not** been fixed yet is written down in
 [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md), with the reason each one is still
-there. The short version: the session lifecycle still runs on the UI thread, and
-there is no recovery if the decoder itself fails.
+there. The short version: much of it is waiting to be verified on hardware.
 
 ## Versioning
 
@@ -214,8 +213,8 @@ registering again.
 
 ## Build
 
-Requirements: JDK 17, Android SDK with `platforms;android-35`,
-`build-tools;35.0.0`, `ndk;29.0.14206865`, `cmake;3.22.1`, and `protoc` on PATH
+Requirements: JDK 17, Android SDK with `platforms;android-36`,
+`build-tools;36.0.0`, `ndk;29.0.14206865`, `cmake;3.22.1`, and `protoc` on PATH
 (protobuf 21.12 works).
 
 ```bash

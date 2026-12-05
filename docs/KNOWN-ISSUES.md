@@ -4,6 +4,8 @@ Pending work, with the reason it is still here.
 
 ## Needs verification on hardware
 
+- The 1.6.0 platform update (targetSdk 36, OpenSSL 3.5, Oboe 1.10): registration,
+  discovery, wake up, a PS4 and a PS5 session, audio, rumble, and the setup screens.
 - Frame loss modes against a real console, PS4 and PS5. A PS4 may ignore the keyframe
   request; after four unanswered requests the receiver stops freezing the picture.
 - Low latency decoder keys, surface frame rate, controller rumble and motion mapping
@@ -22,7 +24,11 @@ Pending work, with the reason it is still here.
   surface, which adds latency and has to be tuned on the device.
 - Profiles per console or network. It needs a database migration and its own screen.
 - Audio error concealment and microphone.
-- Dependency and deprecated API updates.
+- Moving from RxJava 2 (no longer maintained) to coroutines, and from the deprecated
+  system UI flags of the stream screen and the Material speed dial behaviours. They work;
+  replacing them changes behaviour that has to be checked on devices.
+- AGP 9 and compileSdk 37. Targeting Android 17 also needs the new local network
+  permission and drops the large screen opt-out that keeps the stream in landscape.
 
 ## Allocations in the input path
 

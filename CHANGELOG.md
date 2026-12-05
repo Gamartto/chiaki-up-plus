@@ -3,6 +3,25 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## 1.6.0 (in development)
+
+- **Requires Android 13 or later.** Built for Android 16 (targetSdk 36).
+- OpenSSL 1.1.1s, which no longer receives security fixes, replaced by 3.5 LTS.
+  Oboe 1.10.0, current AndroidX, Material, Room and Kotlin.
+- Fixed memory safety problems when handling malformed network data, including a heap
+  overflow on frames of impossible size.
+- Fixed possible crashes and hangs in registration, discovery, audio and video teardown,
+  and a window leak every time the video surface went away.
+- Motion sensors no longer flood the console with controller packets; buttons are never
+  delayed by that limit.
+- Connecting a controller no longer restarts the stream screen; buttons are released if
+  it disconnects; controllers that send the dpad as keys work; stick input is delivered
+  without batching.
+- Auto connect gives discovery a moment before using a manually added console, so one in
+  rest mode is woken first.
+- Setup and settings screens no longer sit under the system bars or the keyboard, and
+  Settings keeps the current page after a rotation.
+
 ## 1.5.0
 
 - **Frame loss handling is selectable:** show, request repair (default, with backoff) or
