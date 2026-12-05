@@ -11,6 +11,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.core.view.WindowCompat
 
 import com.gameblabla.chiaki.R
+import com.gameblabla.chiaki.common.ext.padForSystemBars
 import com.gameblabla.chiaki.databinding.ActivitySettingsBinding
 
 interface TitleFragment
@@ -32,14 +33,18 @@ class SettingsActivity: AppCompatActivity(), PreferenceFragmentCompat.OnPreferen
 		setContentView(binding.root)
 		title = ""
 		setSupportActionBar(binding.toolbar)
+		binding.root.padForSystemBars()
 
-		val rootFragment = SettingsFragment()
-		replaceFragment(rootFragment, false)
+		// After a recreation (rotation, quality preset) the fragments are already
+		// restored, including the sub page the user was on.
+		if(savedInstanceState == null)
+			replaceFragment(SettingsFragment(), false)
 		supportFragmentManager.addOnBackStackChangedListener {
 			val titleFragment = supportFragmentManager.findFragmentById(R.id.settingsFragment) as? TitleFragment ?: return@addOnBackStackChangedListener
 			binding.titleTextView.text = titleFragment.getTitle(resources)
 		}
-		binding.titleTextView.text = rootFragment.getTitle(resources)
+		val current = supportFragmentManager.findFragmentById(R.id.settingsFragment) as? TitleFragment
+		binding.titleTextView.text = current?.getTitle(resources) ?: getString(R.string.title_settings)
 	}
 
 	override fun onPreferenceStartFragment(caller: PreferenceFragmentCompat, pref: Preference) = when(pref.fragment)

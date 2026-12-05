@@ -88,7 +88,7 @@ class RegistExecuteViewModel(val database: AppDatabase): ViewModel()
 			.doOnComplete {
 				saveHost()
 			}
-			.subscribe()
+			.subscribe({}, { error -> databaseFailed(error) })
 			.addTo(disposable)
 	}
 
@@ -111,11 +111,17 @@ class RegistExecuteViewModel(val database: AppDatabase): ViewModel()
 			}
 			.subscribeOn(Schedulers.io())
 			.observeOn(AndroidSchedulers.mainThread())
-			.subscribe {
+			.subscribe({
 				Log.i("RegistExecute", "Registered Host saved in db")
 				_state.value = State.SUCCESSFUL
-			}
+			}, { error -> databaseFailed(error) })
 			.addTo(disposable)
+	}
+
+	private fun databaseFailed(error: Throwable)
+	{
+		log.log.e("Failed to save the registered console: ${error.message}")
+		_state.value = State.FAILED
 	}
 
 	override fun onCleared()

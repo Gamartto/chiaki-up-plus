@@ -365,11 +365,13 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 	fun start() = ErrorCode(ChiakiNative.sessionStart(nativePtr))
 	fun stop() = ErrorCode(ChiakiNative.sessionStop(nativePtr))
 
-	fun dispose()
+	/** [started] must be false if [start] failed: there is no thread to join then. */
+	fun dispose(started: Boolean = true)
 	{
 		if(nativePtr == 0L)
 			return
-		ChiakiNative.sessionJoin(nativePtr)
+		if(started)
+			ChiakiNative.sessionJoin(nativePtr)
 		ChiakiNative.sessionFree(nativePtr)
 		nativePtr = 0L
 	}

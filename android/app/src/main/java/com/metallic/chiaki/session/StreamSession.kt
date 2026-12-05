@@ -135,7 +135,13 @@ class StreamSession(
 			if(artificialLossEveryN > 0)
 				session.setArtificialLoss(artificialLossEveryN)
 			session.setLossMode(lossMode)
-			session.start()
+			val startError = session.start()
+			if(!startError.isSuccess)
+			{
+				session.dispose(started = false)
+				_state.value = StreamStateCreateError(CreateError(startError))
+				return
+			}
 			val surface = surface
 			if(surface != null)
 				session.setSurface(surface)

@@ -3,10 +3,9 @@
 package com.gameblabla.chiaki.stream
 
 import android.content.Context
-import android.os.Build
 import android.os.CombinedVibration
 import android.os.VibrationEffect
-import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.InputDevice
 import kotlin.math.max
 import kotlin.math.min
@@ -17,7 +16,7 @@ import kotlin.math.min
  */
 class Rumble(context: Context)
 {
-	private val deviceVibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+	private val deviceVibrator = context.getSystemService(VibratorManager::class.java).defaultVibrator
 	private var active: List<() -> Unit> = listOf()
 
 	private fun controllers() = InputDevice.getDeviceIds().toList()
@@ -33,40 +32,28 @@ class Rumble(context: Context)
 			return
 		val cancels = mutableListOf<() -> Unit>()
 		controllers().forEach { device ->
-			if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-			{
-				val manager = device.vibratorManager
-				val ids = manager.vibratorIds
-				if(ids.isEmpty())
-					return@forEach
-				val combination = CombinedVibration.startParallel()
-				var used = false
-				ids.forEachIndexed { index, id ->
-					val amplitude = when
-					{
-						ids.size < 2 -> max(strong, weak)
-						index == 0 -> strong
-						else -> weak
-					}
-					if(amplitude > 0)
-					{
-						combination.addVibrator(id, effect(amplitude))
-						used = true
-					}
+			val manager = device.vibratorManager
+			val ids = manager.vibratorIds
+			if(ids.isEmpty())
+				return@forEach
+			val combination = CombinedVibration.startParallel()
+			var used = false
+			ids.forEachIndexed { index, id ->
+				val amplitude = when
+				{
+					ids.size < 2 -> max(strong, weak)
+					index == 0 -> strong
+					else -> weak
 				}
-				if(used)
-					manager.vibrate(combination.combine())
-				cancels.add { manager.cancel() }
+				if(amplitude > 0)
+				{
+					combination.addVibrator(id, effect(amplitude))
+					used = true
+				}
 			}
-			else
-			{
-				@Suppress("DEPRECATION")
-				val vibrator = device.vibrator
-				if(!vibrator.hasVibrator())
-					return@forEach
-				vibrator.vibrate(effect(max(strong, weak)))
-				cancels.add { vibrator.cancel() }
-			}
+			if(used)
+				manager.vibrate(combination.combine())
+			cancels.add { manager.cancel() }
 		}
 		if(cancels.isEmpty())
 		{

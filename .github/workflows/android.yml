@@ -82,7 +82,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" \
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" \
                         "ndk;$NDK_VERSION" "cmake;3.22.1" > /dev/null
           ls "$SDK/ndk"
 
@@ -102,7 +102,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             android/app/.cxx
-          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'CMakeLists.txt', 'lib/**/*.c', 'lib/**/*.h') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'CMakeLists.txt', 'cmake/**', 'lib/**/*.c', 'lib/**/*.h') }}
           restore-keys: gradle-${{ runner.os }}-
 
       - name: Signing and local.properties
@@ -133,11 +133,11 @@ jobs:
       # Robolectric downloads its Android runtime jar from Maven Central on the first
       # run; without this cache a flaky connection fails the tests before they start.
       - name: Cache Robolectric
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository
-          key: robolectric-4.14.1-${{ runner.os }}-${{ hashFiles('android/app/build.gradle') }}
-          restore-keys: robolectric-4.14.1-
+          key: robolectric-4.16.1-${{ runner.os }}-${{ hashFiles('android/app/build.gradle') }}
+          restore-keys: robolectric-4.16.1-
 
       - name: Unit tests
         working-directory: android
@@ -181,7 +181,7 @@ jobs:
             out="dist/chiaki-up-plus-${flavour}-${SHORT}.apk"
             cp "$src" "$out"
             echo "--- $out"
-            "${ANDROID_SDK_ROOT}/build-tools/35.0.0/aapt2" dump badging "$out" | grep -E "^package|application-label:" || true
+            "${ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt2" dump badging "$out" | grep -E "^package|application-label:" || true
           done
           ls -l dist
 

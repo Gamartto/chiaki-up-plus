@@ -10,6 +10,7 @@ import com.gameblabla.chiaki.lib.Target
 
 @Database(
 	version = 2,
+	exportSchema = false,
 	entities = [RegisteredHost::class, ManualHost::class])
 @TypeConverters(Converters::class)
 abstract class AppDatabase: RoomDatabase()
@@ -21,17 +22,19 @@ abstract class AppDatabase: RoomDatabase()
 
 val MIGRATION_1_2 = object : Migration(1, 2)
 {
-	override fun migrate(database: SupportSQLiteDatabase)
+	override fun migrate(db: SupportSQLiteDatabase)
 	{
-		database.execSQL("ALTER TABLE registered_host ADD target INTEGER NOT NULL DEFAULT 1000")
-		database.execSQL("CREATE TABLE `new_registered_host` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `target` INTEGER NOT NULL, `ap_ssid` TEXT, `ap_bssid` TEXT, `ap_key` TEXT, `ap_name` TEXT, `server_mac` INTEGER NOT NULL, `server_nickname` TEXT, `rp_regist_key` BLOB NOT NULL, `rp_key_type` INTEGER NOT NULL, `rp_key` BLOB NOT NULL)");
-		database.execSQL("INSERT INTO `new_registered_host` SELECT `id`, `target`, `ap_ssid`, `ap_bssid`, `ap_key`, `ap_name`, `ps4_mac`, `ps4_nickname`, `rp_regist_key`, `rp_key_type`, `rp_key` FROM `registered_host`")
-		database.execSQL("DROP TABLE registered_host")
-		database.execSQL("ALTER TABLE new_registered_host RENAME TO registered_host")
+		db.execSQL("ALTER TABLE registered_host ADD target INTEGER NOT NULL DEFAULT 1000")
+		db.execSQL("CREATE TABLE `new_registered_host` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `target` INTEGER NOT NULL, `ap_ssid` TEXT, `ap_bssid` TEXT, `ap_key` TEXT, `ap_name` TEXT, `server_mac` INTEGER NOT NULL, `server_nickname` TEXT, `rp_regist_key` BLOB NOT NULL, `rp_key_type` INTEGER NOT NULL, `rp_key` BLOB NOT NULL)");
+		db.execSQL("INSERT INTO `new_registered_host` SELECT `id`, `target`, `ap_ssid`, `ap_bssid`, `ap_key`, `ap_name`, `ps4_mac`, `ps4_nickname`, `rp_regist_key`, `rp_key_type`, `rp_key` FROM `registered_host`")
+		db.execSQL("DROP TABLE registered_host")
+		db.execSQL("ALTER TABLE new_registered_host RENAME TO registered_host")
 	}
 }
 
 private var database: AppDatabase? = null
+
+@Synchronized
 fun getDatabase(context: Context): AppDatabase
 {
 	val currentDb = database
@@ -47,7 +50,7 @@ fun getDatabase(context: Context): AppDatabase
 	return db
 }
 
-private class Converters
+class Converters
 {
 	@TypeConverter
 	fun macFromValue(v: Long) = MacAddress(v)

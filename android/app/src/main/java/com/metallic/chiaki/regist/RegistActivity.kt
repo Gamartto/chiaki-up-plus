@@ -7,10 +7,12 @@ import android.os.Bundle
 import android.util.Base64
 import android.view.View
 import android.view.Window
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import com.gameblabla.chiaki.R
+import com.gameblabla.chiaki.common.ext.padForSystemBars
 import com.gameblabla.chiaki.common.ext.RevealActivity
 import com.gameblabla.chiaki.databinding.ActivityRegistBinding
 import com.gameblabla.chiaki.lib.RegistInfo
@@ -26,8 +28,11 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 		const val EXTRA_ASSIGN_MANUAL_HOST_ID = "assign_manual_host_id"
 
 		private const val PIN_LENGTH = 8
+	}
 
-		private const val REQUEST_REGIST = 1
+	private val registExecute = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+		if(result.resultCode == RESULT_OK)
+			finish()
 	}
 
 	private lateinit var viewModel: RegistViewModel
@@ -43,6 +48,7 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 		binding = ActivityRegistBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 		handleReveal()
+		binding.root.padForSystemBars()
 
 		viewModel = ViewModelProvider(this).get(RegistViewModel::class.java)
 
@@ -104,7 +110,8 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 
 
 		val pin = binding.pinEditText.text.toString()
-		val pinValid = pin.length == PIN_LENGTH
+		val pinNumber = pin.toIntOrNull()
+		val pinValid = pin.length == PIN_LENGTH && pinNumber != null
 
 		binding.hostEditText.error = if(!hostValid) getString(R.string.entered_host_invalid) else null
 		binding.psnIdEditText.error =
@@ -118,7 +125,7 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 				null
 		binding.pinEditText.error = if(!pinValid) getString(R.string.regist_pin_invalid, PIN_LENGTH) else null
 
-		if(!hostValid || !psnIdValid || !pinValid)
+		if(!hostValid || !psnIdValid || !pinValid || pinNumber == null)
 			return
 
 		val target = when(ps4Version)
@@ -129,20 +136,13 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 			RegistViewModel.ConsoleVersion.PS4_LT_7 -> Target.PS4_8
 		}
 
-		val registInfo = RegistInfo(target, host, broadcast, psnOnlineId, psnAccountId, pin.toInt())
+		val registInfo = RegistInfo(target, host, broadcast, psnOnlineId, psnAccountId, pinNumber)
 
 		Intent(this, RegistExecuteActivity::class.java).also {
 			it.putExtra(RegistExecuteActivity.EXTRA_REGIST_INFO, registInfo)
 			if(intent.hasExtra(EXTRA_ASSIGN_MANUAL_HOST_ID))
 				it.putExtra(RegistExecuteActivity.EXTRA_ASSIGN_MANUAL_HOST_ID, intent.getLongExtra(EXTRA_ASSIGN_MANUAL_HOST_ID, 0L))
-			startActivityForResult(it, REQUEST_REGIST)
+			registExecute.launch(it)
 		}
-	}
-
-	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?)
-	{
-		super.onActivityResult(requestCode, resultCode, data)
-		if(requestCode == REQUEST_REGIST && resultCode == RESULT_OK)
-			finish()
 	}
 }

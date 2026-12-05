@@ -2,14 +2,14 @@ package com.gameblabla.chiaki.session
 
 import android.content.Context
 import android.hardware.*
+import android.hardware.display.DisplayManager
+import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.*
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleObserver
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.OnLifecycleEvent
 import com.gameblabla.chiaki.common.Preferences
 import com.gameblabla.chiaki.lib.ControllerState
 
@@ -228,9 +228,10 @@ class StreamInput(val context: Context, val preferences: Preferences)
 
 	private fun displayRotation(): Int
 	{
-		val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-		@Suppress("DEPRECATION")
-		return windowManager.defaultDisplay.rotation
+		// Through DisplayManager because this context is the application, which has
+		// no display of its own.
+		val displayManager = context.getSystemService(DisplayManager::class.java)
+		return displayManager.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
 	}
 
 	private val sensorEventListener = object: SensorEventListener {
@@ -267,9 +268,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
 	}
 
-	private val motionLifecycleObserver = object: LifecycleObserver {
-		@OnLifecycleEvent(Lifecycle.Event.ON_RESUME)
-		fun onResume()
+	private val motionLifecycleObserver = object: DefaultLifecycleObserver {
+		override fun onResume(owner: LifecycleOwner)
 		{
 			val samplingPeriodUs = 4000
 			val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -282,8 +282,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			}
 		}
 
-		@OnLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-		fun onPause()
+		override fun onPause(owner: LifecycleOwner)
 		{
 			val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
 			sensorManager.unregisterListener(sensorEventListener)
@@ -321,8 +320,27 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		touchControllerState = ControllerState()
 	}
 
+	// A controller that disconnects (battery, cable, Bluetooth) never sends the
+	// releases, so whatever it was holding would stay pressed on the console.
+	private val inputDeviceListener = object: InputManager.InputDeviceListener {
+		override fun onInputDeviceAdded(deviceId: Int) {}
+		override fun onInputDeviceChanged(deviceId: Int) {}
+		override fun onInputDeviceRemoved(deviceId: Int) = reset()
+	}
+
+	private val inputDeviceObserver = object: DefaultLifecycleObserver {
+		private val inputManager get() = context.getSystemService(InputManager::class.java)
+
+		override fun onResume(owner: LifecycleOwner) =
+			inputManager.registerInputDeviceListener(inputDeviceListener, null)
+
+		override fun onPause(owner: LifecycleOwner) =
+			inputManager.unregisterInputDeviceListener(inputDeviceListener)
+	}
+
 	fun observe(lifecycleOwner: LifecycleOwner)
 	{
+		lifecycleOwner.lifecycle.addObserver(inputDeviceObserver)
 		if(preferences.motionEnabled)
 			lifecycleOwner.lifecycle.addObserver(motionLifecycleObserver)
 	}
@@ -363,11 +381,12 @@ class StreamInput(val context: Context, val preferences: Preferences)
 
 		val buttonMask: UInt = when(event.keyCode)
 		{
-			// dpad handled by MotionEvents
-			//KeyEvent.KEYCODE_DPAD_LEFT -> ControllerState.BUTTON_DPAD_LEFT
-			//KeyEvent.KEYCODE_DPAD_RIGHT -> ControllerState.BUTTON_DPAD_RIGHT
-			//KeyEvent.KEYCODE_DPAD_UP -> ControllerState.BUTTON_DPAD_UP
-			//KeyEvent.KEYCODE_DPAD_DOWN -> ControllerState.BUTTON_DPAD_DOWN
+			// Most pads report the dpad as a hat axis (see onGenericMotionEvent);
+			// some send key events instead.
+			KeyEvent.KEYCODE_DPAD_LEFT -> ControllerState.BUTTON_DPAD_LEFT
+			KeyEvent.KEYCODE_DPAD_RIGHT -> ControllerState.BUTTON_DPAD_RIGHT
+			KeyEvent.KEYCODE_DPAD_UP -> ControllerState.BUTTON_DPAD_UP
+			KeyEvent.KEYCODE_DPAD_DOWN -> ControllerState.BUTTON_DPAD_DOWN
 			KeyEvent.KEYCODE_BUTTON_A -> if(swapCrossMoon) ControllerState.BUTTON_MOON else ControllerState.BUTTON_CROSS
 			KeyEvent.KEYCODE_BUTTON_B -> if(swapCrossMoon) ControllerState.BUTTON_CROSS else ControllerState.BUTTON_MOON
 			KeyEvent.KEYCODE_BUTTON_X -> if(swapCrossMoon) ControllerState.BUTTON_PYRAMID else ControllerState.BUTTON_BOX

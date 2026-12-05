@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -59,16 +60,20 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	private lateinit var viewModel: StreamViewModel
 	private lateinit var binding: ActivityStreamBinding
 
-	private val uiVisibilityHandler = Handler()
+	private val uiVisibilityHandler = Handler(Looper.getMainLooper())
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
-		super.onCreate(savedInstanceState)
+		// No saved state on purpose: restored fragments would attach inside
+		// super.onCreate(), before the view model they need exists. The layout
+		// creates them again, and the session lives in the view model.
+		super.onCreate(null)
+		supportFragmentManager.addFragmentOnAttachListener { _, fragment -> onControlsFragment(fragment) }
 
 		// The video profile is read here rather than trusted from the intent: a
 		// mid-session bitrate change saves the preference and recreates the
 		// activity, and this is what makes the new ceiling take effect.
-		val connectInfo = intent.getParcelableExtra<ConnectInfo>(EXTRA_CONNECT_INFO)?.copy(
+		val connectInfo = IntentCompat.getParcelableExtra(intent, EXTRA_CONNECT_INFO, ConnectInfo::class.java)?.copy(
 			videoProfile = Preferences(this).videoProfile
 		)
 		if(connectInfo == null)
@@ -604,9 +609,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private val controlsDisposable = CompositeDisposable()
 
-	override fun onAttachFragment(fragment: Fragment)
+	private fun onControlsFragment(fragment: Fragment)
 	{
-		super.onAttachFragment(fragment)
 		if(fragment is TouchControlsFragment)
 		{
 			fragment.controllerState
@@ -644,6 +648,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		rumble.stop()
 		viewModel.session.pause()
 		releaseWifiLock()
+		// These belong to the session that was just dropped; the next one asks again.
+		if(dialogContents == StreamQuitDialog || dialogContents == PinRequestDialog)
+		{
+			dialog?.dismiss()
+			dialog = null
+		}
 	}
 
 	override fun onDestroy()
@@ -651,6 +661,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		lossSimulationListener?.let { Preferences(this).unregisterListener(it) }
 		lossSimulationListener = null
 		reconnectHandler.removeCallbacksAndMessages(null)
+		uiVisibilityHandler.removeCallbacksAndMessages(null)
+		// Without its listeners, so dismissing does not act on a dying screen.
+		dialog?.setOnDismissListener(null)
+		dialog?.dismiss()
+		keyboardDialog?.setOnDismissListener(null)
+		keyboardDialog?.dismiss()
 		super.onDestroy()
 		controlsDisposable.dispose()
 	}
@@ -711,6 +727,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					binding.overlay.isGone = true
 				}
 			})
+	}
+
+	override fun onAttachedToWindow()
+	{
+		super.onAttachedToWindow()
+		// Deliver stick movements as they arrive instead of batching them per frame.
+		window.decorView.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK)
 	}
 
 	override fun onWindowFocusChanged(hasFocus: Boolean)

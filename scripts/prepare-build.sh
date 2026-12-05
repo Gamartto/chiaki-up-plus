@@ -24,7 +24,7 @@ if [ -f "$oboe" ]; then
 		echo "oboe: -Ofast -> -O3, dropping the debug -Werror"
 		# The -Werror line also closes target_compile_options(, so it is replaced
 		# with the closing parenthesis rather than deleted.
-		sed -i 's/^        -Ofast$/        -O3/; s/^        "\$<\$<CONFIG:DEBUG>:-Werror>")\s*$/        )/' "$oboe"
+		sed -i 's/-Ofast/-O3/g; s/^        "\$<\$<CONFIG:DEBUG>:-Werror>")\s*$/        )/' "$oboe"
 	else
 		echo "oboe: already patched"
 	fi

@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 apply plugin: 'kotlin-parcelize'
-apply plugin: 'kotlin-kapt'
+apply plugin: 'com.google.devtools.ksp'
 
 def rootCMakeLists = "../../CMakeLists.txt"
 def rootCMakeListsContent = file(rootCMakeLists).text
@@ -19,18 +19,18 @@ def chiakiVersion = "$chiakiVersionMajor.$chiakiVersionMinor.$chiakiVersionPatch
 // and the release notes instead of being encoded in the tag.
 // The defaults apply to every build that is not a tag (local or CI) and must stay
 // at or above the last release, or Android refuses to install over it.
-def forkVersion = project.findProperty("forkVersion") ?: "1.5.0-dev"
-def forkVersionCode = (project.findProperty("forkVersionCode") ?: "10500") as Integer
+def forkVersion = project.findProperty("forkVersion") ?: "1.6.0-dev"
+def forkVersionCode = (project.findProperty("forkVersionCode") ?: "10600") as Integer
 println("Determined Chiaki Version: $chiakiVersion (fork $forkVersion)")
 
 android {
-	namespace "com.gameblabla.chiaki" 
-    compileSdkVersion 35
-    buildToolsVersion "35.0.0"
+    namespace "com.gameblabla.chiaki"
+    compileSdk 36
+    buildToolsVersion "36.0.0"
     defaultConfig {
         applicationId "com.gameblabla.chiaki"
-        minSdkVersion 30
-        targetSdkVersion 35
+        minSdk 33
+        targetSdk 36
         versionCode forkVersionCode
         versionName forkVersion
         // Build only arm64-v8a with -Parm64only for a much faster local build.
@@ -84,9 +84,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     externalNativeBuild {
         cmake {
             version "3.22.1"
@@ -136,38 +133,40 @@ android {
     ndkVersion "29.0.14206865"
 }
 
-tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).all {
-    kotlinOptions {
-        // freeCompilerArgs += "-Xuse-experimental=kotlin.ExperimentalUnsignedTypes"
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
-    implementation 'androidx.appcompat:appcompat:1.6.0'
-    implementation 'androidx.core:core-ktx:1.9.0'
-    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
-    implementation 'androidx.recyclerview:recyclerview:1.2.1'
-    implementation 'androidx.preference:preference:1.2.0'
-    implementation 'com.google.android.material:material:1.8.0'
-    implementation 'androidx.lifecycle:lifecycle-extensions:2.2.0'
-    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.5.1'
-    implementation 'androidx.lifecycle:lifecycle-reactivestreams:2.5.1'
-    implementation "io.reactivex.rxjava2:rxjava:2.2.20"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.activity:activity-ktx:1.11.0'
+    implementation 'androidx.fragment:fragment-ktx:1.8.9'
+    implementation 'androidx.core:core-ktx:1.17.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.preference:preference-ktx:1.2.1'
+    implementation 'com.google.android.material:material:1.12.0'
+    def lifecycle_version = "2.9.4"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:$lifecycle_version"
+    implementation "androidx.lifecycle:lifecycle-livedata-ktx:$lifecycle_version"
+    implementation "androidx.lifecycle:lifecycle-reactivestreams-ktx:$lifecycle_version"
+    implementation "io.reactivex.rxjava2:rxjava:2.2.21"
     implementation "io.reactivex.rxjava2:rxkotlin:2.4.0"
     implementation 'io.reactivex.rxjava2:rxandroid:2.1.1'
-    def room_version = "2.5.0"
+    def room_version = "2.8.4"
     implementation "androidx.room:room-runtime:$room_version"
-    kapt "androidx.room:room-compiler:$room_version"
-    implementation "androidx.room:room-ktx:$room_version"
+    ksp "androidx.room:room-compiler:$room_version"
     implementation "androidx.room:room-rxjava2:$room_version"
-    implementation "com.squareup.moshi:moshi:1.14.0"
-    kapt "com.squareup.moshi:moshi-kotlin-codegen:1.14.0"
+    implementation "com.squareup.moshi:moshi:1.15.2"
+    ksp "com.squareup.moshi:moshi-kotlin-codegen:1.15.2"
 
     // JVM unit tests: Robolectric runs the Android framework locally, so screens
     // can be inflated and checked without a device.
     testImplementation "junit:junit:4.13.2"
-    testImplementation "org.robolectric:robolectric:4.14.1"
-    testImplementation "androidx.test:core:1.6.1"
+    testImplementation "org.robolectric:robolectric:4.16.1"
+    testImplementation "androidx.test:core:1.7.0"
 }

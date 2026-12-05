@@ -1,10 +1,8 @@
 package com.gameblabla.chiaki.touchcontrols
 
 import android.content.Context
-import android.os.Build
 import android.os.VibrationEffect
-import android.os.Vibrator
-import androidx.appcompat.app.AppCompatActivity
+import android.os.VibratorManager
 import com.gameblabla.chiaki.common.Preferences
 
 class ButtonHaptics(val context: Context)
@@ -15,15 +13,7 @@ class ButtonHaptics(val context: Context)
 	{
 		if(!enabled)
 			return
-		val vibrator = context.getSystemService(AppCompatActivity.VIBRATOR_SERVICE) as Vibrator
-		if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-			vibrator.vibrate(
-				if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-					VibrationEffect.createPredefined(if(harder) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_TICK)
-				else
-					VibrationEffect.createOneShot(10, if(harder) 200 else 100)
-			)
-		else
-			vibrator.vibrate(10)
+		val vibrator = context.getSystemService(VibratorManager::class.java).defaultVibrator
+		vibrator.vibrate(VibrationEffect.createPredefined(if(harder) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_TICK))
 	}
 }

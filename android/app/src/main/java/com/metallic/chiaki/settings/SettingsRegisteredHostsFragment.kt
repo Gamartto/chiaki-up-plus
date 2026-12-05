@@ -49,7 +49,7 @@ class SettingsRegisteredHostsFragment: AppCompatDialogFragment(), TitleFragment
 		{
 			override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int)
 			{
-				val pos = viewHolder.adapterPosition
+				val pos = viewHolder.bindingAdapterPosition
 				val host = viewModel.registeredHosts.value?.getOrNull(pos) ?: return
 				MaterialAlertDialogBuilder(viewHolder.itemView.context)
 					.setMessage(getString(R.string.alert_message_delete_registered_host, host.serverNickname, host.serverMac.toString()))

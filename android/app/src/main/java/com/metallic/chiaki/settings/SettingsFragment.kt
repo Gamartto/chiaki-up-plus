@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.*
@@ -21,9 +22,6 @@ import com.gameblabla.chiaki.common.getDatabase
 import com.gameblabla.chiaki.common.importSettingsFromUri
 import io.reactivex.disposables.CompositeDisposable
 import io.reactivex.rxkotlin.addTo
-import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 
 
 class DataStore(val preferences: Preferences): PreferenceDataStore()
@@ -90,9 +88,11 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 
 class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 {
-	companion object
-	{
-		private const val PICK_SETTINGS_JSON_REQUEST = 1
+	private val pickSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+		val activity = activity ?: return@registerForActivityResult
+		val uri = result.data?.data
+		if(result.resultCode == Activity.RESULT_OK && uri != null)
+			importSettingsFromUri(activity, uri, disposable)
 	}
 
 	private var disposable = CompositeDisposable()
@@ -150,22 +150,6 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_import_settings_key))?.setOnPreferenceClickListener { importSettings(); true }
 	}
 		
-	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-		super.onViewCreated(view, savedInstanceState)
-
-		// EDGE-TO-EDGE: make bottom preferences reachable
-		ViewCompat.setOnApplyWindowInsetsListener(listView) { v, insets ->
-			val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-			v.setPadding(
-				v.paddingLeft,
-				v.paddingTop,
-				v.paddingRight,
-				systemBars.bottom // pushes content above nav bar
-			)
-			insets
-		}
-	}
-
 	override fun onDestroy()
 	{
 		super.onDestroy()
@@ -207,17 +191,6 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 			addCategory(Intent.CATEGORY_OPENABLE)
 			type = "application/json"
 		}
-		startActivityForResult(intent, PICK_SETTINGS_JSON_REQUEST)
-	}
-
-	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?)
-	{
-		if(requestCode == PICK_SETTINGS_JSON_REQUEST && resultCode == Activity.RESULT_OK)
-		{
-			val activity = activity ?: return
-			data?.data?.also {
-				importSettingsFromUri(activity, it, disposable)
-			}
-		}
+		pickSettings.launch(intent)
 	}
 }

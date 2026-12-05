@@ -2,12 +2,12 @@
 
 package com.gameblabla.chiaki.common.ext
 
-import androidx.lifecycle.LiveDataReactiveStreams
+import androidx.lifecycle.LiveData
 import io.reactivex.BackpressureStrategy
+import io.reactivex.Flowable
 import io.reactivex.Observable
-import io.reactivex.Single
 import org.reactivestreams.Publisher
+import androidx.lifecycle.toLiveData as publisherToLiveData
 
-fun <T> Publisher<T>.toLiveData() = LiveDataReactiveStreams.fromPublisher(this)
-fun <T> Observable<T>.toLiveData() = this.toFlowable(BackpressureStrategy.LATEST).toLiveData()
-fun <T> Single<T>.toLiveData() = this.toFlowable().toLiveData()
+fun <T: Any> Flowable<T>.toLiveData(): LiveData<T> = (this as Publisher<T>).publisherToLiveData()
+fun <T: Any> Observable<T>.toLiveData(): LiveData<T> = this.toFlowable(BackpressureStrategy.LATEST).toLiveData()

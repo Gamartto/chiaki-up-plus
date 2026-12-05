@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import com.gameblabla.chiaki.R
+import com.gameblabla.chiaki.common.ext.padForSystemBars
 import com.gameblabla.chiaki.common.RegisteredHost
 import com.gameblabla.chiaki.common.ext.RevealActivity
 import com.gameblabla.chiaki.common.ext.viewModelFactory
@@ -43,6 +44,7 @@ class EditManualConsoleActivity: AppCompatActivity(), RevealActivity
 		binding = ActivityEditManualBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 		handleReveal()
+		binding.root.padForSystemBars()
 
 		viewModel = ViewModelProvider(this, viewModelFactory {
 				EditManualConsoleViewModel(getDatabase(this),
