@@ -15,6 +15,9 @@
 // Dropping a frame damages every frame built on it, so a decoder that is briefly
 // behind (a burst after a network stall) is worth waiting for.
 #define INPUT_BUFFER_TIMEOUT_MS 40
+// Frames are returned as soon as they exist; the timeout only bounds how long a
+// shutdown can go unnoticed.
+#define OUTPUT_BUFFER_TIMEOUT_MS 100
 
 static void *android_chiaki_video_decoder_output_thread_func(void *user);
 
@@ -22,6 +25,7 @@ ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *dec
 {
 	decoder->log = log;
 	decoder->codec = NULL;
+	decoder->window = NULL;
 	decoder->timestamp_cur = 0;
 	decoder->target_width = target_width;
 	decoder->target_height = target_height;
@@ -58,6 +62,13 @@ static void kill_decoder_locked(AndroidChiakiVideoDecoder *decoder)
 	AMediaCodec_delete(decoder->codec);
 	decoder->codec = NULL;
 	decoder->shutdown_output = false;
+	// One reference was taken per surface; without this each rotation or trip to
+	// the background keeps the old one alive.
+	if(decoder->window)
+	{
+		ANativeWindow_release(decoder->window);
+		decoder->window = NULL;
+	}
 }
 
 static void kill_decoder(AndroidChiakiVideoDecoder *decoder)
@@ -139,16 +150,18 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 
 	if(decoder->codec)
 	{
-#if __ANDROID_API__ >= 23
 		CHIAKI_LOGI(decoder->log, "Video decoder already initialized, swapping surface");
-		ANativeWindow *new_window = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
-		AMediaCodec_setOutputSurface(decoder->codec, new_window);
+		ANativeWindow *new_window = ANativeWindow_fromSurface(env, surface);
+		if(!new_window || AMediaCodec_setOutputSurface(decoder->codec, new_window) != AMEDIA_OK)
+		{
+			CHIAKI_LOGE(decoder->log, "Failed to swap the video surface");
+			if(new_window)
+				ANativeWindow_release(new_window);
+			goto beach;
+		}
 		ANativeWindow_release(decoder->window);
 		decoder->window = new_window;
 		apply_frame_rate(decoder);
-#else
-		CHIAKI_LOGE(decoder->log, "Video Decoder already initialized");
-#endif
 		goto beach;
 	}
 
@@ -244,7 +257,7 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 	while(1)
 	{
 		AMediaCodecBufferInfo info;
-		ssize_t status = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, -1);
+		ssize_t status = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, OUTPUT_BUFFER_TIMEOUT_MS * 1000);
 		if(status >= 0)
 		{
 			AMediaCodec_releaseOutputBuffer(decoder->codec, (size_t)status, info.size != 0);

@@ -109,18 +109,28 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved)
 	return JNI_VERSION;
 }
 
-JNIEnv *attach_thread_jni()
+JNIEnv *attach_thread_jni(bool *attached)
 {
+	*attached = false;
 	JNIEnv *env;
 	int r = (*global_vm)->GetEnv(global_vm, (void **)&env, JNI_VERSION);
 	if(r == JNI_OK)
 		return env;
 
 	if((*global_vm)->AttachCurrentThread(global_vm, &env, NULL) == 0)
+	{
+		*attached = true;
 		return env;
+	}
 
 	CHIAKI_LOGE(&global_log, "Failed to get JNIEnv from JavaVM or attach");
 	return NULL;
+}
+
+void detach_thread_jni(bool attached)
+{
+	if(attached)
+		(*global_vm)->DetachCurrentThread(global_vm);
 }
 
 JNIEXPORT jstring JNICALL JNI_FCN(errorCodeToString)(JNIEnv *env, jobject obj, jint value)
@@ -191,7 +201,8 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 {
 	AndroidChiakiSession *session = user;
 
-	JNIEnv *env = attach_thread_jni();
+	bool attached;
+	JNIEnv *env = attach_thread_jni(&attached);
 	if(!env)
 		return;
 
@@ -246,7 +257,7 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 			break;
 	}
 
-	(*global_vm)->DetachCurrentThread(global_vm);
+	detach_thread_jni(attached);
 }
 
 JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject result, jobject connect_info_obj, jstring log_file_str, jboolean log_verbose, jobject java_session)
@@ -619,7 +630,8 @@ static void android_discovery_service_cb(ChiakiDiscoveryHost *hosts, size_t host
 
 	CHIAKI_LOGI(&global_log, "JNI Discovery Callback got %llu hosts", (unsigned long long)hosts_count);
 
-	JNIEnv *env = attach_thread_jni();
+	bool attached;
+	JNIEnv *env = attach_thread_jni(&attached);
 	if(!env)
 		return;
 
@@ -659,7 +671,7 @@ static void android_discovery_service_cb(ChiakiDiscoveryHost *hosts, size_t host
 
 	E->CallVoidMethod(env, service->java_service, service->java_service_hosts_updated_meth, r);
 
-	(*global_vm)->DetachCurrentThread(global_vm);
+	detach_thread_jni(attached);
 }
 
 static ChiakiErrorCode sockaddr_from_java(JNIEnv *env, jobject /*InetSocketAddress*/ sockaddr_obj, struct sockaddr **addr, size_t *addr_size)
@@ -694,7 +706,7 @@ static ChiakiErrorCode sockaddr_from_java(JNIEnv *env, jobject /*InetSocketAddre
 		memset(inaddr6, 0, sizeof(*inaddr6));
 		inaddr6->sin6_family = AF_INET6;
 		jbyte *bytes = E->GetByteArrayElements(env, addr_byte_array, NULL);
-		memcpy(&inaddr6->sin6_addr.in6_u, bytes, sizeof(inaddr6->sin6_addr.in6_u));
+		memcpy(&inaddr6->sin6_addr, bytes, sizeof(inaddr6->sin6_addr));
 		E->ReleaseByteArrayElements(env, addr_byte_array, bytes, JNI_ABORT);
 		inaddr6->sin6_port = htons(port);
 
@@ -732,6 +744,8 @@ JNIEXPORT void JNICALL JNI_FCN(discoveryServiceCreate)(JNIEnv *env, jobject obj,
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		CHIAKI_LOGE(&global_log, "Failed to get sockaddr from InetSocketAddress");
+		free(service);
+		service = NULL;
 		goto beach;
 	}
 
@@ -769,6 +783,7 @@ JNIEXPORT void JNICALL JNI_FCN(discoveryServiceCreate)(JNIEnv *env, jobject obj,
 		E->DeleteGlobalRef(env, service->host_state_ready);
 		E->DeleteGlobalRef(env, service->host_class);
 		free(service);
+		service = NULL;
 		goto beach;
 	}
 
@@ -831,7 +846,8 @@ static void android_chiaki_regist_cb(ChiakiRegistEvent *event, void *user)
 {
 	AndroidChiakiRegist *regist = user;
 
-	JNIEnv *env = attach_thread_jni();
+	bool attached;
+	JNIEnv *env = attach_thread_jni(&attached);
 	if(!env)
 		return;
 
@@ -866,7 +882,7 @@ static void android_chiaki_regist_cb(ChiakiRegistEvent *event, void *user)
 	if(java_event)
 		E->CallVoidMethod(env, regist->java_regist, regist->java_regist_event_meth, java_event);
 
-	(*global_vm)->DetachCurrentThread(global_vm);
+	detach_thread_jni(attached);
 }
 
 static void android_chiaki_regist_fini_partial(JNIEnv *env, AndroidChiakiRegist *regist)

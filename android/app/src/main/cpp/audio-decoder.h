@@ -4,6 +4,7 @@
 #define CHIAKI_JNI_AUDIO_DECODER_H
 
 #include <jni.h>
+#include <stdbool.h>
 
 #include <chiaki/thread.h>
 #include <chiaki/log.h>
@@ -21,6 +22,7 @@ typedef struct android_chiaki_audio_decoder_t
 	struct AMediaCodec *codec;
 	uint64_t timestamp_cur;
 	ChiakiThread output_thread;
+	_Atomic bool shutdown_output;
 
 	AndroidChiakiAudioDecoderSettingsCallback settings_cb;
 	AndroidChiakiAudioDecoderFrameCallback frame_cb;
