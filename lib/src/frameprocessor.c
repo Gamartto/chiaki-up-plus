@@ -62,7 +62,7 @@ CHIAKI_EXPORT void chiaki_frame_processor_fini(ChiakiFrameProcessor *frame_proce
 	free(frame_processor->unit_slots);
 }
 
-CHIAKI_EXPORT ChiakiErrorCode chiaki_frame_processor_alloc_frame(ChiakiFrameProcessor *frame_processor, ChiakiTakionAVPacket *packet)
+static ChiakiErrorCode alloc_frame(ChiakiFrameProcessor *frame_processor, ChiakiTakionAVPacket *packet)
 {
 	if(packet->units_in_frame_total < packet->units_in_frame_fec)
 	{
@@ -143,6 +143,25 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_frame_processor_alloc_frame(ChiakiFrameProc
 	memset(frame_processor->frame_buf, 0, frame_buf_size_required + CHIAKI_VIDEO_BUFFER_PADDING_SIZE);
 
 	return CHIAKI_ERR_SUCCESS;
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_frame_processor_alloc_frame(ChiakiFrameProcessor *frame_processor, ChiakiTakionAVPacket *packet)
+{
+	ChiakiErrorCode err = alloc_frame(frame_processor, packet);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		// The sizes may describe the new frame while the buffers are still the old
+		// ones: leave nothing that a unit could be written into.
+		free(frame_processor->unit_slots);
+		frame_processor->unit_slots = NULL;
+		frame_processor->unit_slots_size = 0;
+		frame_processor->units_source_expected = 0;
+		frame_processor->units_fec_expected = 0;
+		frame_processor->units_source_received = 0;
+		frame_processor->units_fec_received = 0;
+		frame_processor->flushed = true;
+	}
+	return err;
 }
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_frame_processor_put_unit(ChiakiFrameProcessor *frame_processor, ChiakiTakionAVPacket *packet)

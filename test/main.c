@@ -15,6 +15,7 @@ extern MunitTest tests_loss_recovery[];
 extern MunitTest tests_bitstream[];
 extern MunitTest tests_packet_stats[];
 extern MunitTest tests_audio_backlog[];
+extern MunitTest tests_video_receiver[];
 
 static MunitSuite suites[] = {
 	{
@@ -104,6 +105,13 @@ static MunitSuite suites[] = {
 	{
 		"/audio_backlog",
 		tests_audio_backlog,
+		NULL,
+		1,
+		MUNIT_SUITE_OPTION_NONE
+	},
+	{
+		"/video_receiver",
+		tests_video_receiver,
 		NULL,
 		1,
 		MUNIT_SUITE_OPTION_NONE

@@ -10,10 +10,25 @@
 
 static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *video_receiver);
 
+static void console_report_corrupt(void *user, ChiakiSeqNum16 start, ChiakiSeqNum16 end)
+{
+	ChiakiSession *session = user;
+	stream_connection_send_corrupt_frame(&session->stream_connection, start, end);
+}
+
+static ChiakiErrorCode console_request_keyframe(void *user)
+{
+	ChiakiSession *session = user;
+	return stream_connection_send_idr_request(&session->stream_connection);
+}
+
 CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receiver, struct chiaki_session_t *session, ChiakiPacketStats *packet_stats)
 {
 	video_receiver->session = session;
 	video_receiver->log = session->log;
+	video_receiver->console.report_corrupt = console_report_corrupt;
+	video_receiver->console.request_keyframe = console_request_keyframe;
+	video_receiver->console.user = session;
 	memset(video_receiver->profiles, 0, sizeof(video_receiver->profiles));
 	video_receiver->profiles_count = 0;
 	video_receiver->profile_cur = -1;
@@ -88,7 +103,7 @@ static void request_keyframe_if_due(ChiakiVideoReceiver *video_receiver)
 	uint64_t now = chiaki_time_now_monotonic_ms();
 	if(!chiaki_loss_recovery_should_request(&video_receiver->recovery, video_receiver->loss_mode, now))
 		return;
-	ChiakiErrorCode err = stream_connection_send_idr_request(&video_receiver->session->stream_connection);
+	ChiakiErrorCode err = video_receiver->console.request_keyframe(video_receiver->console.user);
 	if(err != CHIAKI_ERR_SUCCESS)
 		CHIAKI_LOGW(video_receiver->log, "Keyframe request failed: %s", chiaki_error_string(err));
 	// Counted even when sending failed, so a broken link is not retried per frame.
@@ -180,7 +195,7 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 		{
 			// Tells the console which frames not to build on anymore.
 			CHIAKI_LOGD(video_receiver->log, "Detected missing or corrupt frame(s) from %d to %d", next_frame_expected, (int)frame_index);
-			stream_connection_send_corrupt_frame(&video_receiver->session->stream_connection, next_frame_expected, frame_index - 1);
+			video_receiver->console.report_corrupt(video_receiver->console.user, next_frame_expected, (ChiakiSeqNum16)(frame_index - 1));
 
 			// Frames that arrived but were unusable have been counted when flushed.
 			if(video_receiver->frame_index_cur < 0
@@ -192,7 +207,8 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 		}
 
 		video_receiver->frame_index_cur = frame_index;
-		chiaki_frame_processor_alloc_frame(&video_receiver->frame_processor, packet);
+		if(chiaki_frame_processor_alloc_frame(&video_receiver->frame_processor, packet) != CHIAKI_ERR_SUCCESS)
+			CHIAKI_LOGW(video_receiver->log, "Failed to set up frame %d", (int)frame_index);
 	}
 
 	chiaki_frame_processor_put_unit(&video_receiver->frame_processor, packet);

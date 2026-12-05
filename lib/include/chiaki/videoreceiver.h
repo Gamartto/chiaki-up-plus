@@ -17,6 +17,14 @@ extern "C" {
 
 #define CHIAKI_VIDEO_PROFILES_MAX 8
 
+/** What the receiver tells the console. Replaceable so that it can be tested alone. */
+typedef struct chiaki_video_receiver_console_t
+{
+	void (*report_corrupt)(void *user, ChiakiSeqNum16 start, ChiakiSeqNum16 end);
+	ChiakiErrorCode (*request_keyframe)(void *user);
+	void *user;
+} ChiakiVideoReceiverConsole;
+
 typedef struct chiaki_video_receiver_t
 {
 	unsigned int artificial_loss_every;
@@ -38,6 +46,8 @@ typedef struct chiaki_video_receiver_t
 	ChiakiLossRecovery recovery;
 	bool waiting_for_idr; // a request is out and no keyframe has arrived yet
 	uint64_t idr_request_last_ms;
+
+	ChiakiVideoReceiverConsole console;
 
 	// Which frames the decoder has whole, to tell whether a delta frame can be trusted.
 	ChiakiBitstream bitstream;
