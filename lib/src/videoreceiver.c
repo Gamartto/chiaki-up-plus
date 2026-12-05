@@ -35,6 +35,11 @@ CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receive
 	video_receiver->frames_held = 0;
 	video_receiver->loss_mode = CHIAKI_LOSS_MODE_SHOW;
 	chiaki_loss_recovery_init(&video_receiver->recovery);
+	video_receiver->refs_missing = 0;
+	video_receiver->refs_recovered = 0;
+	video_receiver->packets_late = 0;
+	chiaki_bitstream_init(&video_receiver->bitstream, video_receiver->log, false);
+	chiaki_reference_frames_reset(&video_receiver->references);
 
 	chiaki_frame_processor_init(&video_receiver->frame_processor, video_receiver->log);
 	video_receiver->packet_stats = packet_stats;
@@ -93,6 +98,23 @@ static void request_keyframe_if_due(ChiakiVideoReceiver *video_receiver)
 	video_receiver->idr_requests++;
 }
 
+// A PS4 always streams H.264, whatever codec the profile asks for.
+static bool stream_is_h265(ChiakiVideoReceiver *video_receiver)
+{
+	return video_receiver->session->connect_info.ps5
+			&& chiaki_codec_is_h265(video_receiver->session->connect_info.video_profile.codec);
+}
+
+static void read_stream_header(ChiakiVideoReceiver *video_receiver, ChiakiVideoProfile *profile)
+{
+	chiaki_bitstream_init(&video_receiver->bitstream, video_receiver->log, stream_is_h265(video_receiver));
+	chiaki_reference_frames_reset(&video_receiver->references);
+	bool valid = chiaki_bitstream_header(&video_receiver->bitstream, profile->header, (unsigned int)profile->header_sz);
+	if(!valid)
+		CHIAKI_LOGW(video_receiver->log, "Could not read the video header, lost references will not be detected");
+	video_receiver->recovery.grace_ms = valid ? CHIAKI_LOSS_REPAIR_GRACE_MS : 0;
+}
+
 static void picture_damaged(ChiakiVideoReceiver *video_receiver)
 {
 	chiaki_loss_recovery_damage(&video_receiver->recovery, chiaki_time_now_monotonic_ms());
@@ -117,7 +139,8 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 	if(video_receiver->frame_index_cur >= 0
 		&& chiaki_seq_num_16_lt(frame_index, (ChiakiSeqNum16)video_receiver->frame_index_cur))
 	{
-		CHIAKI_LOGW(video_receiver->log, "Video Receiver received old frame packet");
+		video_receiver->packets_late++;
+		CHIAKI_LOGD(video_receiver->log, "Video Receiver received old frame packet");
 		return;
 	}
 
@@ -135,6 +158,7 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 
 		ChiakiVideoProfile *profile = video_receiver->profiles + video_receiver->profile_cur;
 		CHIAKI_LOGI(video_receiver->log, "Switched to profile %d, resolution: %ux%u", video_receiver->profile_cur, profile->width, profile->height);
+		read_stream_header(video_receiver, profile);
 		if(video_receiver->session->video_sample_cb)
 			video_receiver->session->video_sample_cb(profile->header, profile->header_sz, video_receiver->session->video_sample_cb_user);
 	}
@@ -154,11 +178,17 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 		if(chiaki_seq_num_16_gt(frame_index, next_frame_expected)
 			&& !(frame_index == 1 && video_receiver->frame_index_cur < 0)) // ok for frame 1
 		{
-			CHIAKI_LOGW(video_receiver->log, "Detected missing or corrupt frame(s) from %d to %d", next_frame_expected, (int)frame_index);
+			// Tells the console which frames not to build on anymore.
+			CHIAKI_LOGD(video_receiver->log, "Detected missing or corrupt frame(s) from %d to %d", next_frame_expected, (int)frame_index);
 			stream_connection_send_corrupt_frame(&video_receiver->session->stream_connection, next_frame_expected, frame_index - 1);
 
-			video_receiver->frame_gaps++;
-			picture_damaged(video_receiver);
+			// Frames that arrived but were unusable have been counted when flushed.
+			if(video_receiver->frame_index_cur < 0
+					|| chiaki_seq_num_16_gt(frame_index, (ChiakiSeqNum16)(video_receiver->frame_index_cur + 1)))
+			{
+				video_receiver->frame_gaps++;
+				picture_damaged(video_receiver);
+			}
 		}
 
 		video_receiver->frame_index_cur = frame_index;
@@ -182,9 +212,7 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 // that never arrived. So the NAL units are read here and the answer is explicit.
 static bool frame_is_keyframe(ChiakiVideoReceiver *video_receiver, const uint8_t *data, size_t size)
 {
-	// A PS4 always streams H.264, whatever codec the profile asks for.
-	bool h265 = video_receiver->session->connect_info.ps5
-			&& chiaki_codec_is_h265(video_receiver->session->connect_info.video_profile.codec);
+	bool h265 = stream_is_h265(video_receiver);
 	size_t i = 0;
 	while(i + 4 < size)
 	{
@@ -238,17 +266,22 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 
 	bool succ = flush_result != CHIAKI_FRAME_PROCESSOR_FLUSH_RESULT_FEC_FAILED;
 	bool keyframe = succ && frame_is_keyframe(video_receiver, frame, frame_size);
+	ChiakiReferenceState reference = succ && !keyframe
+			? chiaki_bitstream_check_reference(&video_receiver->bitstream, &video_receiver->references,
+					(ChiakiSeqNum16)video_receiver->frame_index_cur, frame, (unsigned int)frame_size)
+			: CHIAKI_REFERENCE_UNKNOWN;
 	uint64_t now = chiaki_time_now_monotonic_ms();
 
 	if(!succ)
 	{
-		// Part of this frame never arrived, so what follows is suspect until a keyframe.
+		// Part of this frame never arrived, so what follows is suspect.
 		video_receiver->fec_failures++;
 		picture_damaged(video_receiver);
 	}
 	else if(keyframe)
 	{
 		video_receiver->keyframes_seen++;
+		chiaki_reference_frames_reset(&video_receiver->references);
 		chiaki_loss_recovery_keyframe(&video_receiver->recovery, now);
 		if(video_receiver->waiting_for_idr)
 		{
@@ -257,6 +290,23 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 			video_receiver->last_recovery_ms = (unsigned int)(now - video_receiver->idr_request_last_ms);
 			CHIAKI_LOGI(video_receiver->log, "Keyframe arrived %u ms after the request", video_receiver->last_recovery_ms);
 		}
+	}
+	else if(reference == CHIAKI_REFERENCE_MISSING)
+	{
+		// Complete in itself, but built on a frame the decoder does not have whole.
+		// Not counted as complete either, so the console hears about it too.
+		succ = false;
+		video_receiver->refs_missing++;
+		picture_damaged(video_receiver);
+	}
+	else if(reference == CHIAKI_REFERENCE_INTACT)
+	{
+		if(video_receiver->recovery.damaged)
+		{
+			video_receiver->refs_recovered++;
+			video_receiver->waiting_for_idr = false;
+		}
+		chiaki_loss_recovery_keyframe(&video_receiver->recovery, now);
 	}
 	else
 		request_keyframe_if_due(video_receiver);
@@ -272,6 +322,8 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 			CHIAKI_LOGW(video_receiver->log, "Video callback did not process frame successfully.");
 			picture_damaged(video_receiver);
 		}
+		else if(succ && (reference != CHIAKI_REFERENCE_UNKNOWN || keyframe || !video_receiver->recovery.damaged))
+			chiaki_reference_frames_add(&video_receiver->references, (ChiakiSeqNum16)video_receiver->frame_index_cur);
 	}
 
 	video_receiver->frame_index_prev = video_receiver->frame_index_cur;
@@ -292,4 +344,7 @@ CHIAKI_EXPORT void chiaki_video_receiver_get_debug(ChiakiVideoReceiver *video_re
 	debug->idr_recovered = video_receiver->idr_recovered;
 	debug->waiting_for_idr = video_receiver->waiting_for_idr;
 	debug->frames_held = video_receiver->frames_held;
+	debug->refs_missing = video_receiver->refs_missing;
+	debug->refs_recovered = video_receiver->refs_recovered;
+	debug->packets_late = video_receiver->packets_late;
 }

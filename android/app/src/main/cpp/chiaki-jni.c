@@ -468,7 +468,7 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	ChiakiVideoReceiverDebug debug;
 	chiaki_session_get_video_debug(&session->session, &debug);
 
-	jlong values[12];
+	jlong values[15];
 	values[0] = (jlong)bytes;
 	values[1] = (jlong)packets_received;
 	values[2] = (jlong)packets_lost;
@@ -481,10 +481,13 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	values[9] = (jlong)debug.idr_recovered;
 	values[10] = (jlong)debug.frames_held;
 	values[11] = (jlong)android_chiaki_video_decoder_get_frames(&session->video_decoder);
+	values[12] = (jlong)debug.refs_missing;
+	values[13] = (jlong)debug.refs_recovered;
+	values[14] = (jlong)debug.packets_late;
 
-	jlongArray arr = (*env)->NewLongArray(env, 12);
+	jlongArray arr = (*env)->NewLongArray(env, 15);
 	if(arr)
-		(*env)->SetLongArrayRegion(env, arr, 0, 12, values);
+		(*env)->SetLongArrayRegion(env, arr, 0, 15, values);
 	return arr;
 }
 

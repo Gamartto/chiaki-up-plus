@@ -14,6 +14,10 @@ Pending work, with the reason it is still here.
 
 ## Not implemented
 
+- Reordering of video packets. A packet that arrives after a newer frame has started is
+  dropped. The diagnostics overlay counts these (`late`); reordering adds a delay to every
+  real loss, so it is only worth it if that counter grows on a real network.
+- Frames lost entirely are not part of the loss figures sent to the console.
 - GPU upscaling / sharpening (FSR 1). It needs an OpenGL pass between decoder and
   surface, which adds latency and has to be tuned on the device.
 - Profiles per console or network. It needs a database migration and its own screen.

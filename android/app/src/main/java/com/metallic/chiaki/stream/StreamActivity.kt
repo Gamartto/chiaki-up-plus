@@ -548,6 +548,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val keyframes = if(stats.size > 8) stats[8] else 0L
 		val idrRecovered = if(stats.size > 9) stats[9] else 0L
 		val framesHeld = if(stats.size > 10) stats[10] else 0L
+		val refsMissing = if(stats.size > 12) stats[12] else 0L
+		val refsRecovered = if(stats.size > 13) stats[13] else 0L
+		val packetsLate = if(stats.size > 14) stats[14] else 0L
 
 		if(statsLastSample == 0L)
 		{
@@ -579,6 +582,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			detail.append(String.format(Locale.US, "\nIDR %d/%d · fec %d · gaps %d · kf %d", idrRecovered, idrRequests, fecFailures, frameGaps, keyframes))
 		if(diagnostics && framesHeld > 0)
 			detail.append(String.format(Locale.US, " · held %d", framesHeld))
+		if(diagnostics && (refsMissing > 0 || packetsLate > 0))
+			detail.append(String.format(Locale.US, "\nref lost %d · ref fixed %d · late %d", refsMissing, refsRecovered, packetsLate))
 		if(diagnostics && lastRecoveryMs > 0)
 			detail.append(String.format(Locale.US, " · last %d ms", lastRecoveryMs))
 		// The verdict, not just the numbers: if requests went out and none came back as a

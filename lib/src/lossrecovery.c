@@ -38,6 +38,8 @@ CHIAKI_EXPORT bool chiaki_loss_recovery_should_request(ChiakiLossRecovery *recov
 {
 	if(mode == CHIAKI_LOSS_MODE_SHOW || !recovery->damaged)
 		return false;
+	if(recovery->requests_pending == 0 && now_ms - recovery->damaged_since_ms < recovery->grace_ms)
+		return false;
 	if(recovery->requested_once && now_ms - recovery->last_request_ms < recovery->interval_ms)
 		return false;
 	if(recovery->requests_pending >= CHIAKI_LOSS_REQUESTS_MAX)

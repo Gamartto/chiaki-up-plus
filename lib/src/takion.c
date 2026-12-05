@@ -31,6 +31,11 @@
 // VERY similar to SCTP, see RFC 4960
 
 #define TAKION_A_RWND 0x19000
+
+// Room in the kernel for video that arrives while this thread is busy. The 100 KiB
+// advertised above is smaller than a single large keyframe, and what does not fit is
+// silently dropped. The buffer only fills while the thread lags, so it adds no delay.
+#define TAKION_SOCKET_RCVBUF (4 * 1024 * 1024)
 #define TAKION_OUTBOUND_STREAMS 0x64
 #define TAKION_INBOUND_STREAMS 0x64
 
@@ -238,14 +243,24 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect(ChiakiTakion *takion, Chiaki
 		goto error_pipe;
 	}
 
-	const int rcvbuf_val = takion->a_rwnd;
+	// Linux caps this at net.core.rmem_max on its own; other systems refuse instead.
+	int rcvbuf_val = TAKION_SOCKET_RCVBUF;
 	int r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const void *)&rcvbuf_val, sizeof(rcvbuf_val));
+	if(r < 0)
+	{
+		rcvbuf_val = (int)takion->a_rwnd;
+		r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const void *)&rcvbuf_val, sizeof(rcvbuf_val));
+	}
 	if(r < 0)
 	{
 		CHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: %s", strerror(errno));
 		ret = CHIAKI_ERR_NETWORK;
 		goto error_sock;
 	}
+	int rcvbuf_got = 0;
+	socklen_t rcvbuf_got_size = sizeof(rcvbuf_got);
+	if(getsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (void *)&rcvbuf_got, &rcvbuf_got_size) == 0)
+		CHIAKI_LOGI(takion->log, "Takion socket receive buffer: %d bytes", rcvbuf_got);
 
 	if(info->ip_dontfrag)
 	{

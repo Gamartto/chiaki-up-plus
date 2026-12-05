@@ -12,6 +12,8 @@ extern MunitTest tests_takion[];
 extern MunitTest tests_fec[];
 extern MunitTest tests_regist[];
 extern MunitTest tests_loss_recovery[];
+extern MunitTest tests_bitstream[];
+extern MunitTest tests_packet_stats[];
 
 static MunitSuite suites[] = {
 	{
@@ -80,6 +82,20 @@ static MunitSuite suites[] = {
 	{
 		"/loss_recovery",
 		tests_loss_recovery,
+		NULL,
+		1,
+		MUNIT_SUITE_OPTION_NONE
+	},
+	{
+		"/bitstream",
+		tests_bitstream,
+		NULL,
+		1,
+		MUNIT_SUITE_OPTION_NONE
+	},
+	{
+		"/packet_stats",
+		tests_packet_stats,
 		NULL,
 		1,
 		MUNIT_SUITE_OPTION_NONE

@@ -30,6 +30,9 @@ typedef enum chiaki_loss_mode_t
 #define CHIAKI_LOSS_FREEZE_MAX_MS 1500
 // A link that stayed clean this long gets the short interval again.
 #define CHIAKI_LOSS_CALM_MS 3000
+// When references can be followed, the console gets this long to send a delta frame
+// built on one that did arrive before a much larger keyframe is asked for.
+#define CHIAKI_LOSS_REPAIR_GRACE_MS 150
 
 /**
  * Decision logic only: no I/O and no clock of its own, so it can be tested.
@@ -42,6 +45,7 @@ typedef struct chiaki_loss_recovery_t
 	uint64_t last_request_ms;
 	unsigned int requests_pending; // sent for the current damaged stretch
 	uint64_t interval_ms;
+	uint64_t grace_ms; // how long a damaged stretch lasts before the first request
 	bool recovered_once;
 	uint64_t recovered_ms;
 	// Set when a stretch ran out of requests without a keyframe: holding the
@@ -51,6 +55,7 @@ typedef struct chiaki_loss_recovery_t
 
 CHIAKI_EXPORT void chiaki_loss_recovery_init(ChiakiLossRecovery *recovery);
 CHIAKI_EXPORT void chiaki_loss_recovery_damage(ChiakiLossRecovery *recovery, uint64_t now_ms);
+/** The picture is whole again: a keyframe, or a delta frame built only on intact ones. */
 CHIAKI_EXPORT void chiaki_loss_recovery_keyframe(ChiakiLossRecovery *recovery, uint64_t now_ms);
 CHIAKI_EXPORT bool chiaki_loss_recovery_should_request(ChiakiLossRecovery *recovery, ChiakiLossMode mode, uint64_t now_ms);
 CHIAKI_EXPORT void chiaki_loss_recovery_requested(ChiakiLossRecovery *recovery, uint64_t now_ms);

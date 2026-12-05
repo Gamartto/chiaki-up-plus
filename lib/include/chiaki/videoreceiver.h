@@ -9,6 +9,7 @@
 #include "takion.h"
 #include "frameprocessor.h"
 #include "lossrecovery.h"
+#include "bitstream.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,6 +39,10 @@ typedef struct chiaki_video_receiver_t
 	bool waiting_for_idr; // a request is out and no keyframe has arrived yet
 	uint64_t idr_request_last_ms;
 
+	// Which frames the decoder has whole, to tell whether a delta frame can be trusted.
+	ChiakiBitstream bitstream;
+	ChiakiReferenceFrames references;
+
 	// Counters for the on-screen diagnostics: what broke, how often it was asked to
 	// repair, and how long the repair took the last time it worked.
 	unsigned int idr_requests;
@@ -47,6 +52,9 @@ typedef struct chiaki_video_receiver_t
 	unsigned int keyframes_seen;
 	unsigned int idr_recovered;
 	unsigned int frames_held;
+	unsigned int refs_missing; // delta frames built on one that never arrived
+	unsigned int refs_recovered; // damaged stretches the console fixed without a keyframe
+	unsigned int packets_late; // arrived after a newer frame had started
 } ChiakiVideoReceiver;
 
 typedef struct chiaki_video_receiver_debug_t
@@ -59,6 +67,9 @@ typedef struct chiaki_video_receiver_debug_t
 	unsigned int idr_recovered;
 	bool waiting_for_idr;
 	unsigned int frames_held;
+	unsigned int refs_missing;
+	unsigned int refs_recovered;
+	unsigned int packets_late;
 } ChiakiVideoReceiverDebug;
 
 /**

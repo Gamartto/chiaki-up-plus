@@ -12,7 +12,9 @@
 #include <string.h>
 #include <unistd.h>
 
-#define INPUT_BUFFER_TIMEOUT_MS 10
+// Dropping a frame damages every frame built on it, so a decoder that is briefly
+// behind (a burst after a network stall) is worth waiting for.
+#define INPUT_BUFFER_TIMEOUT_MS 40
 
 static void *android_chiaki_video_decoder_output_thread_func(void *user);
 

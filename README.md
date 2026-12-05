@@ -77,6 +77,11 @@ coordinates, so the tint is a visual aid, not a new protocol feature.
 show damaged frames, show them and request a keyframe (default), or freeze the last good
 picture while requesting it. Requests back off from 0.5 to 4 s and stop after four
 unanswered tries; the picture is never held longer than 1.5 s.
+
+The receiver reads each delta frame's header to know which earlier frame it is built on.
+If that one never arrived whole, the frame counts as damaged and the console is told; the
+picture counts as repaired again as soon as a frame built on an intact one arrives. In
+that case a keyframe is only requested if no such frame shows up within 150 ms.
 The [Diagnostics](#diagnostics) section explains how to reproduce the failure and watch
 the repair.
 

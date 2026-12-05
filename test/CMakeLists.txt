@@ -15,7 +15,9 @@ add_executable(chiaki-unit
 		test_log.c
 		test_log.h
 		regist.c
-		lossrecovery.c)
+		lossrecovery.c
+		bitstream.c
+		packetstats.c)
 
 target_link_libraries(chiaki-unit chiaki-lib munit)
 

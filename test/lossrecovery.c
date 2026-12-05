@@ -36,6 +36,23 @@ static MunitResult test_backoff_and_give_up(const MunitParameter params[], void 
 	return MUNIT_OK;
 }
 
+static MunitResult test_grace_delays_first_request(const MunitParameter params[], void *user)
+{
+	ChiakiLossRecovery r;
+	chiaki_loss_recovery_init(&r);
+	r.grace_ms = CHIAKI_LOSS_REPAIR_GRACE_MS;
+	chiaki_loss_recovery_damage(&r, 1000);
+	munit_assert_false(chiaki_loss_recovery_should_request(&r, CHIAKI_LOSS_MODE_REPAIR, 1000));
+	munit_assert_true(chiaki_loss_recovery_should_request(&r, CHIAKI_LOSS_MODE_REPAIR, 1000 + CHIAKI_LOSS_REPAIR_GRACE_MS));
+	// repaired within the grace period: no keyframe is ever asked for
+	chiaki_loss_recovery_init(&r);
+	r.grace_ms = CHIAKI_LOSS_REPAIR_GRACE_MS;
+	chiaki_loss_recovery_damage(&r, 1000);
+	chiaki_loss_recovery_keyframe(&r, 1050);
+	munit_assert_false(chiaki_loss_recovery_should_request(&r, CHIAKI_LOSS_MODE_REPAIR, 2000));
+	return MUNIT_OK;
+}
+
 static MunitResult test_freeze_until_keyframe_or_timeout(const MunitParameter params[], void *user)
 {
 	ChiakiLossRecovery r;
@@ -69,6 +86,7 @@ static MunitResult test_calm_link_resets_interval(const MunitParameter params[],
 }
 
 MunitTest tests_loss_recovery[] = {
+	{ "/grace", test_grace_delays_first_request, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/show_never_acts", test_show_never_acts, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/backoff_and_give_up", test_backoff_and_give_up, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{ "/freeze", test_freeze_until_keyframe_or_timeout, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },

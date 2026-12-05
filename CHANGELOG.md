@@ -7,6 +7,12 @@ each entry says which upstream release it was rebased on.
 
 - **Frame loss handling is selectable:** show, request repair (default, with backoff) or
   freeze the last good frame while repairing.
+- Lost reference frames are detected from the H.264/H.265 slice headers, so a damaged
+  picture is known to be damaged, and repaired, without waiting for a keyframe.
+- Less self-inflicted loss: 4 MiB socket receive buffer (was 100 KiB) and a longer wait
+  for a busy decoder before dropping a frame.
+- Fixed: duplicated or late audio packets were reported to the console as heavy loss.
+- Diagnostics overlay shows lost and repaired references and late packets.
 - PS4 streams are always H.264, and keyframes are detected correctly.
 - Fixed: accents in the console keyboard, keyboard cancel, reconnect reopening in the
   background, stuck buttons, duplicated consoles on import, autoconnect running after
