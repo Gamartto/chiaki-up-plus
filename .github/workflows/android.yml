@@ -40,7 +40,7 @@ jobs:
           sudo apt-get install -y cmake protobuf-compiler python3-protobuf libssl-dev libopus-dev
       - name: Build and run the library tests
         run: |
-          cmake -S . -B build -DCHIAKI_ENABLE_GUI=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_ANDROID=OFF \
+          cmake -S . -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCHIAKI_ENABLE_GUI=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_ANDROID=OFF \
                 -DCHIAKI_ENABLE_SETSU=OFF -DCHIAKI_ENABLE_FFMPEG_DECODER=OFF
           cmake --build build --target chiaki-unit -j"$(nproc)"
           ./build/test/chiaki-unit
