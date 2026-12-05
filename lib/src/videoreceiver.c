@@ -3,6 +3,7 @@
 #include <chiaki/videoreceiver.h>
 #include <chiaki/time.h>
 #include <chiaki/session.h>
+#include <chiaki/streamconnection.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -31,6 +32,9 @@ CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receive
 	video_receiver->last_recovery_ms = 0;
 	video_receiver->keyframes_seen = 0;
 	video_receiver->idr_recovered = 0;
+	video_receiver->frames_held = 0;
+	video_receiver->loss_mode = CHIAKI_LOSS_MODE_SHOW;
+	chiaki_loss_recovery_init(&video_receiver->recovery);
 
 	chiaki_frame_processor_init(&video_receiver->frame_processor, video_receiver->log);
 	video_receiver->packet_stats = packet_stats;
@@ -67,6 +71,32 @@ CHIAKI_EXPORT void chiaki_video_receiver_set_artificial_loss(ChiakiVideoReceiver
 {
 	video_receiver->artificial_loss_every = every_n;
 	video_receiver->artificial_loss_counter = 0;
+}
+
+CHIAKI_EXPORT void chiaki_video_receiver_set_loss_mode(ChiakiVideoReceiver *video_receiver, ChiakiLossMode mode)
+{
+	video_receiver->loss_mode = mode;
+}
+
+static void request_keyframe_if_due(ChiakiVideoReceiver *video_receiver)
+{
+	uint64_t now = chiaki_time_now_monotonic_ms();
+	if(!chiaki_loss_recovery_should_request(&video_receiver->recovery, video_receiver->loss_mode, now))
+		return;
+	ChiakiErrorCode err = stream_connection_send_idr_request(&video_receiver->session->stream_connection);
+	if(err != CHIAKI_ERR_SUCCESS)
+		CHIAKI_LOGW(video_receiver->log, "Keyframe request failed: %s", chiaki_error_string(err));
+	// Counted even when sending failed, so a broken link is not retried per frame.
+	chiaki_loss_recovery_requested(&video_receiver->recovery, now);
+	video_receiver->waiting_for_idr = true;
+	video_receiver->idr_request_last_ms = now;
+	video_receiver->idr_requests++;
+}
+
+static void picture_damaged(ChiakiVideoReceiver *video_receiver)
+{
+	chiaki_loss_recovery_damage(&video_receiver->recovery, chiaki_time_now_monotonic_ms());
+	request_keyframe_if_due(video_receiver);
 }
 
 CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_receiver, ChiakiTakionAVPacket *packet)
@@ -127,10 +157,8 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 			CHIAKI_LOGW(video_receiver->log, "Detected missing or corrupt frame(s) from %d to %d", next_frame_expected, (int)frame_index);
 			stream_connection_send_corrupt_frame(&video_receiver->session->stream_connection, next_frame_expected, frame_index - 1);
 
-			// Losing whole frames breaks the picture exactly like a failed FEC does,
-			// and until now this path told the console about the gap but never asked
-			// it for the one thing that repairs it.
 			video_receiver->frame_gaps++;
+			picture_damaged(video_receiver);
 		}
 
 		video_receiver->frame_index_cur = frame_index;
@@ -154,7 +182,9 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 // that never arrived. So the NAL units are read here and the answer is explicit.
 static bool frame_is_keyframe(ChiakiVideoReceiver *video_receiver, const uint8_t *data, size_t size)
 {
-	bool h265 = video_receiver->session->connect_info.video_profile.codec == CHIAKI_CODEC_H265;
+	// A PS4 always streams H.264, whatever codec the profile asks for.
+	bool h265 = video_receiver->session->connect_info.ps5
+			&& chiaki_codec_is_h265(video_receiver->session->connect_info.video_profile.codec);
 	size_t i = 0;
 	while(i + 4 < size)
 	{
@@ -200,39 +230,47 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 		)
 	{
 		CHIAKI_LOGW(video_receiver->log, "Failed to complete frame %d", (int)video_receiver->frame_index_cur);
+		picture_damaged(video_receiver);
 		return CHIAKI_ERR_UNKNOWN;
 	}
 
 	// TODO: Error Concealment on CHIAKI_FRAME_PROCESSOR_FLUSH_RESULT_FEC_FAILED
 
 	bool succ = flush_result != CHIAKI_FRAME_PROCESSOR_FLUSH_RESULT_FEC_FAILED;
+	bool keyframe = succ && frame_is_keyframe(video_receiver, frame, frame_size);
+	uint64_t now = chiaki_time_now_monotonic_ms();
 
 	if(!succ)
 	{
-		// Part of this frame never arrived, so everything after it is wrong until a
-		// keyframe. The console sends one on its own schedule, which can be seconds
-		// away; ask for it instead of waiting.
+		// Part of this frame never arrived, so what follows is suspect until a keyframe.
 		video_receiver->fec_failures++;
+		picture_damaged(video_receiver);
 	}
-	else if(frame_is_keyframe(video_receiver, frame, frame_size))
+	else if(keyframe)
 	{
 		video_receiver->keyframes_seen++;
+		chiaki_loss_recovery_keyframe(&video_receiver->recovery, now);
 		if(video_receiver->waiting_for_idr)
 		{
 			video_receiver->waiting_for_idr = false;
 			video_receiver->idr_recovered++;
-			video_receiver->last_recovery_ms = (unsigned int)(chiaki_time_now_monotonic_ms() - video_receiver->idr_request_last_ms);
+			video_receiver->last_recovery_ms = (unsigned int)(now - video_receiver->idr_request_last_ms);
 			CHIAKI_LOGI(video_receiver->log, "Keyframe arrived %u ms after the request", video_receiver->last_recovery_ms);
 		}
 	}
+	else
+		request_keyframe_if_due(video_receiver);
 
-	if(video_receiver->session->video_sample_cb)
+	if(!keyframe && !chiaki_loss_recovery_should_present(&video_receiver->recovery, video_receiver->loss_mode, now))
+		video_receiver->frames_held++;
+	else if(video_receiver->session->video_sample_cb)
 	{
 		bool cb_succ = video_receiver->session->video_sample_cb(frame, frame_size, video_receiver->session->video_sample_cb_user);
 		if(!cb_succ)
 		{
 			succ = false;
 			CHIAKI_LOGW(video_receiver->log, "Video callback did not process frame successfully.");
+			picture_damaged(video_receiver);
 		}
 	}
 
@@ -253,4 +291,5 @@ CHIAKI_EXPORT void chiaki_video_receiver_get_debug(ChiakiVideoReceiver *video_re
 	debug->keyframes_seen = video_receiver->keyframes_seen;
 	debug->idr_recovered = video_receiver->idr_recovered;
 	debug->waiting_for_idr = video_receiver->waiting_for_idr;
+	debug->frames_held = video_receiver->frames_held;
 }

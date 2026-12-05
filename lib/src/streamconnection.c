@@ -87,6 +87,13 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnecti
 	if(err != CHIAKI_ERR_SUCCESS)
 		goto error_packet_stats;
 
+	err = chiaki_mutex_init(&stream_connection->receiver_mutex, false);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		chiaki_mutex_fini(&stream_connection->feedback_sender_mutex);
+		goto error_packet_stats;
+	}
+
 	stream_connection->state = STATE_IDLE;
 	stream_connection->state_finished = false;
 	stream_connection->state_failed = false;
@@ -118,6 +125,7 @@ CHIAKI_EXPORT void chiaki_stream_connection_fini(ChiakiStreamConnection *stream_
 	chiaki_packet_stats_fini(&stream_connection->packet_stats);
 
 	chiaki_mutex_fini(&stream_connection->feedback_sender_mutex);
+	chiaki_mutex_fini(&stream_connection->receiver_mutex);
 
 	chiaki_cond_fini(&stream_connection->state_cond);
 	chiaki_mutex_fini(&stream_connection->state_mutex);
@@ -178,12 +186,18 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_run(ChiakiStreamConnectio
 		goto err_audio_receiver;
 	}
 
+	chiaki_mutex_lock(&stream_connection->receiver_mutex);
 	stream_connection->video_receiver = chiaki_video_receiver_new(session, &stream_connection->packet_stats);
-	if(stream_connection->video_receiver && session->artificial_video_loss)
+	if(stream_connection->video_receiver)
 	{
-		chiaki_video_receiver_set_artificial_loss(stream_connection->video_receiver, session->artificial_video_loss);
-		CHIAKI_LOGW(session->log, "Artificial packet loss: dropping one in every %u video packets", session->artificial_video_loss);
+		chiaki_video_receiver_set_loss_mode(stream_connection->video_receiver, session->video_loss_mode);
+		if(session->artificial_video_loss)
+		{
+			chiaki_video_receiver_set_artificial_loss(stream_connection->video_receiver, session->artificial_video_loss);
+			CHIAKI_LOGW(session->log, "Artificial packet loss: dropping one in every %u video packets", session->artificial_video_loss);
+		}
 	}
+	chiaki_mutex_unlock(&stream_connection->receiver_mutex);
 	if(!stream_connection->video_receiver)
 	{
 		CHIAKI_LOGE(session->log, "StreamConnection failed to initialize Video Receiver");
@@ -337,8 +351,10 @@ close_takion:
 	CHIAKI_LOGI(session->log, "StreamConnection closed takion");
 
 err_video_receiver:
+	chiaki_mutex_lock(&stream_connection->receiver_mutex);
 	chiaki_video_receiver_free(stream_connection->video_receiver);
 	stream_connection->video_receiver = NULL;
+	chiaki_mutex_unlock(&stream_connection->receiver_mutex);
 
 err_haptics_receiver:
 	chiaki_audio_receiver_free(stream_connection->haptics_receiver);

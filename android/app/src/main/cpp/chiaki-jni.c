@@ -445,11 +445,10 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	/* Recovery counters: what broke, how often a keyframe was asked for and how long
 	 * the last repair took. Read here so the debug overlay can show them on screen
 	 * instead of making anyone dig through log files. */
-	ChiakiVideoReceiverDebug debug = { 0 };
-	if(session->session.stream_connection.video_receiver)
-		chiaki_video_receiver_get_debug(session->session.stream_connection.video_receiver, &debug);
+	ChiakiVideoReceiverDebug debug;
+	chiaki_session_get_video_debug(&session->session, &debug);
 
-	jlong values[10];
+	jlong values[11];
 	values[0] = (jlong)bytes;
 	values[1] = (jlong)packets_received;
 	values[2] = (jlong)packets_lost;
@@ -460,10 +459,11 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	values[7] = (jlong)debug.last_recovery_ms;
 	values[8] = (jlong)debug.keyframes_seen;
 	values[9] = (jlong)debug.idr_recovered;
+	values[10] = (jlong)debug.frames_held;
 
-	jlongArray arr = (*env)->NewLongArray(env, 10);
+	jlongArray arr = (*env)->NewLongArray(env, 11);
 	if(arr)
-		(*env)->SetLongArrayRegion(env, arr, 0, 10, values);
+		(*env)->SetLongArrayRegion(env, arr, 0, 11, values);
 	return arr;
 }
 
@@ -474,6 +474,14 @@ JNIEXPORT void JNICALL JNI_FCN(sessionSetArtificialLoss)(JNIEnv *env, jobject ob
 	// stream connection applies it when it creates one. The log belongs there too,
 	// so it only says "loss" when the loss is real.
 	chiaki_session_set_artificial_video_loss(&session->session, (unsigned int)(every_n > 0 ? every_n : 0));
+}
+
+JNIEXPORT void JNICALL JNI_FCN(sessionSetLossMode)(JNIEnv *env, jobject obj, jlong ptr, jint mode)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	if(mode < CHIAKI_LOSS_MODE_SHOW || mode > CHIAKI_LOSS_MODE_FREEZE)
+		mode = CHIAKI_LOSS_MODE_SHOW;
+	chiaki_session_set_video_loss_mode(&session->session, (ChiakiLossMode)mode);
 }
 
 JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardText)(JNIEnv *env, jobject obj, jlong ptr, jstring text)

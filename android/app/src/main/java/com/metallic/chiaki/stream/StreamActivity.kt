@@ -121,6 +121,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			}
 		}
 		Preferences(this).registerListener(lossSimulationListener!!)
+		// The mode may have changed in Settings while this screen kept its ViewModel.
+		viewModel.session.setLossMode(Preferences(this).videoLossModeNative)
 
 		// A diagnostic session shows its own numbers: if the loss simulation is armed,
 		// the statistics come up without the L1 + R1 + Start combination, so the build
@@ -532,6 +534,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val lastRecoveryMs = if(stats.size > 7) stats[7] else 0L
 		val keyframes = if(stats.size > 8) stats[8] else 0L
 		val idrRecovered = if(stats.size > 9) stats[9] else 0L
+		val framesHeld = if(stats.size > 10) stats[10] else 0L
 
 		if(statsLastSample == 0L)
 		{
@@ -561,6 +564,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val detail = StringBuilder()
 		if(diagnostics && (idrRequests > 0 || fecFailures > 0 || frameGaps > 0))
 			detail.append(String.format(Locale.US, "\nIDR %d/%d · fec %d · gaps %d · kf %d", idrRecovered, idrRequests, fecFailures, frameGaps, keyframes))
+		if(diagnostics && framesHeld > 0)
+			detail.append(String.format(Locale.US, " · held %d", framesHeld))
 		if(diagnostics && lastRecoveryMs > 0)
 			detail.append(String.format(Locale.US, " · last %d ms", lastRecoveryMs))
 		// The verdict, not just the numbers: if requests went out and none came back as a

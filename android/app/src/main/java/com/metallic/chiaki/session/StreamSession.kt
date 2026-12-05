@@ -23,7 +23,8 @@ class StreamSession(
 	val logManager: LogManager,
 	val logVerbose: Boolean,
 	val input: StreamInput,
-	private val artificialLossEveryN: Int = 0
+	private val artificialLossEveryN: Int = 0,
+	private var lossMode: Int = 0
 )
 {
 	// Mutable because the video profile is part of the launch specification: a new
@@ -125,6 +126,7 @@ class StreamSession(
 			}
 			if(artificialLossEveryN > 0)
 				session.setArtificialLoss(artificialLossEveryN)
+			session.setLossMode(lossMode)
 			session.start()
 			val surface = surface
 			if(surface != null)
@@ -215,6 +217,12 @@ class StreamSession(
 	fun setArtificialLoss(everyN: Int)
 	{
 		session?.setArtificialLoss(everyN)
+	}
+
+	fun setLossMode(mode: Int)
+	{
+		lossMode = mode
+		session?.setLossMode(mode)
 	}
 
 	fun setLoginPin(pin: String)

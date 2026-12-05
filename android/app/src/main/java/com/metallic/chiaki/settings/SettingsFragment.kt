@@ -62,6 +62,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.bitrateKey to Binding({ preferences.bitrate?.let { (it / 1000).toString() } ?: "" }, { v: String ->
 			preferences.bitrate = v.toIntOrNull()?.let { it * 1000 }
 		}),
+		preferences.videoLossModeKey to Binding({ preferences.videoLossMode }, { v: String -> preferences.videoLossMode = v }),
 		preferences.touchpadOverlayKey to Binding({ preferences.touchpadOverlay }, { v: String -> preferences.touchpadOverlay = v }),
 		preferences.hiddenPsPositionKey to Binding({ preferences.hiddenPsPosition }, { v: String -> preferences.hiddenPsPosition = v }),
 		preferences.hiddenPsVisibilityKey to Binding({ preferences.hiddenPsVisibility }, { v: String -> preferences.hiddenPsVisibility = v })

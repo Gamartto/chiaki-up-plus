@@ -134,6 +134,11 @@
     <string name="preferences_touchpad_zone_tint_title">Touchpad zone tint</string>
     <string name="preferences_touchpad_zone_tint_summary">Colour the whole pad by where the finger is: blue on the left third, green in the centre, amber on the right. Brighter while the click is held. The console only receives coordinates, so this is a visual aid.</string>
     <string name="preferences_touchpad_zone_tint_key">touchpad_zone_tint</string>
+    <string name="preferences_video_loss_mode_title">When video packets are lost</string>
+    <string name="preferences_video_loss_mode_key" translatable="false">video_loss_mode</string>
+    <string name="video_loss_mode_show">Show damaged frames (previous behaviour)</string>
+    <string name="video_loss_mode_repair">Show and request repair</string>
+    <string name="video_loss_mode_freeze">Freeze last good frame and request repair</string>
     <string name="stream_stats_label">Stats</string>
     <string name="stream_keyboard_title">Console text field</string>
     <string name="stream_keyboard_hint">Type here</string>

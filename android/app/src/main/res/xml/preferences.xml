@@ -160,6 +160,14 @@
             app:icon="@drawable/ic_bitrate" />
 
         <ListPreference
+            app:key="@string/preferences_video_loss_mode_key"
+            app:title="@string/preferences_video_loss_mode_title"
+            app:entries="@array/video_loss_mode_entries"
+            app:entryValues="@array/video_loss_mode_values"
+            app:useSimpleSummaryProvider="true"
+            android:defaultValue="repair" />
+
+        <ListPreference
             app:key="@string/preferences_codec_key"
             app:title="@string/preferences_codec_title"
             app:summary="%s"

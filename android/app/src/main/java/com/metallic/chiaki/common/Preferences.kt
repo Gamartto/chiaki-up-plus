@@ -138,6 +138,18 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getInt(artificialLossKey, 0).coerceIn(0, 200)
 		set(value) { sharedPreferences.edit().putInt(artificialLossKey, value.coerceIn(0, 200)).apply() }
 
+	// How a damaged picture is handled; the values mirror ChiakiLossMode.
+	val videoLossModeKey get() = resources.getString(R.string.preferences_video_loss_mode_key)
+	var videoLossMode
+		get() = sharedPreferences.getString(videoLossModeKey, "repair") ?: "repair"
+		set(value) { sharedPreferences.edit().putString(videoLossModeKey, value).apply() }
+	val videoLossModeNative get() = when(videoLossMode)
+	{
+		"show" -> 0
+		"freeze" -> 2
+		else -> 1
+	}
+
 	val hiddenPsEnabledKey get() = resources.getString(R.string.preferences_hidden_ps_enabled_key)
 	var hiddenPsEnabled
 		get() = sharedPreferences.getBoolean(hiddenPsEnabledKey, false)

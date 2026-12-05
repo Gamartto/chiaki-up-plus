@@ -36,7 +36,8 @@ set(HEADER_FILES
 		include/chiaki/fec.h
 		include/chiaki/regist.h
 		include/chiaki/opusdecoder.h
-		include/chiaki/orientation.h)
+		include/chiaki/orientation.h
+		include/chiaki/lossrecovery.h)
 
 set(SOURCE_FILES
 		src/common.c
@@ -75,7 +76,8 @@ set(SOURCE_FILES
 		src/fec.c
 		src/regist.c
 		src/opusdecoder.c
-		src/orientation.c)
+		src/orientation.c
+		src/lossrecovery.c)
 
 if(CHIAKI_ENABLE_FFMPEG_DECODER)
 	list(APPEND HEADER_FILES include/chiaki/ffmpegdecoder.h)

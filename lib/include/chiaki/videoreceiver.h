@@ -8,6 +8,7 @@
 #include "video.h"
 #include "takion.h"
 #include "frameprocessor.h"
+#include "lossrecovery.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,9 +32,10 @@ typedef struct chiaki_video_receiver_t
 	ChiakiFrameProcessor frame_processor;
 	ChiakiPacketStats *packet_stats;
 
-	// Set when a keyframe has been requested and the picture has not recovered
-	// yet, so a burst of failed frames does not turn into a burst of requests.
-	bool waiting_for_idr;
+	// What to do about a damaged picture, written by the UI thread.
+	ChiakiLossMode loss_mode;
+	ChiakiLossRecovery recovery;
+	bool waiting_for_idr; // a request is out and no keyframe has arrived yet
 	uint64_t idr_request_last_ms;
 
 	// Counters for the on-screen diagnostics: what broke, how often it was asked to
@@ -44,6 +46,7 @@ typedef struct chiaki_video_receiver_t
 	unsigned int last_recovery_ms;
 	unsigned int keyframes_seen;
 	unsigned int idr_recovered;
+	unsigned int frames_held;
 } ChiakiVideoReceiver;
 
 typedef struct chiaki_video_receiver_debug_t
@@ -55,6 +58,7 @@ typedef struct chiaki_video_receiver_debug_t
 	unsigned int keyframes_seen;
 	unsigned int idr_recovered;
 	bool waiting_for_idr;
+	unsigned int frames_held;
 } ChiakiVideoReceiverDebug;
 
 /**
@@ -83,6 +87,8 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
  * waiting for the Wi-Fi to misbehave.
  */
 CHIAKI_EXPORT void chiaki_video_receiver_set_artificial_loss(ChiakiVideoReceiver *video_receiver, unsigned int every_n);
+
+CHIAKI_EXPORT void chiaki_video_receiver_set_loss_mode(ChiakiVideoReceiver *video_receiver, ChiakiLossMode mode);
 
 static inline ChiakiVideoReceiver *chiaki_video_receiver_new(struct chiaki_session_t *session, ChiakiPacketStats *packet_stats)
 {
