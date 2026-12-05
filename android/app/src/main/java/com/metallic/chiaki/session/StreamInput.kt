@@ -21,21 +21,6 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	{
 		val controllerState = sensorControllerState or keyControllerState or motionControllerState
 
-		val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-		@Suppress("DEPRECATION")
-		when(windowManager.defaultDisplay.rotation)
-		{
-			Surface.ROTATION_90 -> {
-				controllerState.accelX *= -1.0f
-				controllerState.accelZ *= -1.0f
-				controllerState.gyroX *= -1.0f
-				controllerState.gyroZ *= -1.0f
-				controllerState.orientX *= -1.0f
-				controllerState.orientZ *= -1.0f
-			}
-			else -> {}
-		}
-
 		// prioritize motion controller's l2 and r2 over key
 		// (some controllers send only key, others both but key earlier than full press)
 		if(motionControllerState.l2State > 0U)
@@ -241,27 +226,37 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		}
 	}
 
+	private fun displayRotation(): Int
+	{
+		val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+		@Suppress("DEPRECATION")
+		return windowManager.defaultDisplay.rotation
+	}
+
 	private val sensorEventListener = object: SensorEventListener {
 		override fun onSensorChanged(event: SensorEvent)
 		{
 			when(event.sensor.type)
 			{
 				Sensor.TYPE_ACCELEROMETER -> {
-					sensorControllerState.accelX = event.values[1] / SensorManager.GRAVITY_EARTH
+					val (x, z) = MotionAxes.padXZ(event.values[0], event.values[1], displayRotation())
+					sensorControllerState.accelX = x / SensorManager.GRAVITY_EARTH
 					sensorControllerState.accelY = event.values[2] / SensorManager.GRAVITY_EARTH
-					sensorControllerState.accelZ = event.values[0] / SensorManager.GRAVITY_EARTH
+					sensorControllerState.accelZ = z / SensorManager.GRAVITY_EARTH
 				}
 				Sensor.TYPE_GYROSCOPE -> {
-					sensorControllerState.gyroX = event.values[1]
+					val (x, z) = MotionAxes.padXZ(event.values[0], event.values[1], displayRotation())
+					sensorControllerState.gyroX = x
 					sensorControllerState.gyroY = event.values[2]
-					sensorControllerState.gyroZ = event.values[0]
+					sensorControllerState.gyroZ = z
 				}
 				Sensor.TYPE_ROTATION_VECTOR -> {
 					val q = floatArrayOf(0f, 0f, 0f, 0f)
 					SensorManager.getQuaternionFromVector(q, event.values)
-					sensorControllerState.orientX = q[2]
+					val (x, z) = MotionAxes.padXZ(q[1], q[2], displayRotation())
+					sensorControllerState.orientX = x
 					sensorControllerState.orientY = q[3]
-					sensorControllerState.orientZ = q[1]
+					sensorControllerState.orientZ = z
 					sensorControllerState.orientW = q[0]
 				}
 				else -> return
@@ -293,6 +288,37 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
 			sensorManager.unregisterListener(sensorEventListener)
 		}
+	}
+
+	/**
+	 * Releases every button, stick and pending synthetic press. The release events
+	 * are lost while the screen is not focused, which left inputs stuck.
+	 */
+	fun reset()
+	{
+		mainHandler.removeCallbacksAndMessages(null)
+		psReleaseRunnable = null
+		startPendingRunnable = null
+		selectPendingRunnable = null
+		startTapRunnable = null
+		selectTapRunnable = null
+		startDown = false
+		selectDown = false
+		l1Down = false
+		r1Down = false
+		comboActive = false
+		startSent = false
+		selectSent = false
+		listOf(keyControllerState, motionControllerState).forEach {
+			it.buttons = 0U
+			it.l2State = 0U
+			it.r2State = 0U
+			it.leftX = 0
+			it.leftY = 0
+			it.rightX = 0
+			it.rightY = 0
+		}
+		touchControllerState = ControllerState()
 	}
 
 	fun observe(lifecycleOwner: LifecycleOwner)

@@ -31,7 +31,8 @@ class RegistExecuteViewModel(val database: AppDatabase): ViewModel()
 	private val _state = MutableLiveData<State>(State.IDLE)
 	val state: LiveData<State> get() = _state
 
-	private val log = ChiakiRxLog(ChiakiLog.Level.ALL.value/* and ChiakiLog.Level.VERBOSE.value.inv()*/)
+	// Verbose stays off: it dumps raw protocol data onto a screen people share.
+	private val log = ChiakiRxLog(ChiakiLog.Level.ALL.value and ChiakiLog.Level.VERBOSE.value.inv())
 	private var regist: Regist? = null
 
 	val logText: LiveData<String> = log.logText.toLiveData()

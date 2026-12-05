@@ -13,7 +13,8 @@
 #include <mutex>
 
 #define BUFFER_CHUNK_SIZE 1024
-#define BUFFER_CHUNKS_COUNT 32
+// Caps how far audio can fall behind: 20 KiB is about 107 ms at 48 kHz stereo.
+#define BUFFER_CHUNKS_COUNT 20
 
 using AudioBuffer = CircularBuffer<BUFFER_CHUNKS_COUNT, BUFFER_CHUNK_SIZE>;
 

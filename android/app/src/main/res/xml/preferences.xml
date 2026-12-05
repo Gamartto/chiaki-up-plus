@@ -14,6 +14,64 @@
             app:icon="@drawable/ic_console_simple"/>
 
         <SwitchPreference
+            app:key="@string/preferences_auto_connect_enabled_key"
+            app:title="@string/preferences_auto_connect_enabled_title"
+            app:summary="@string/preferences_auto_connect_enabled_summary"
+            app:defaultValue="true" />
+
+        <SwitchPreference
+            app:key="@string/preferences_stats_at_bottom_key"
+            app:title="@string/preferences_stats_at_bottom_title"
+            app:summary="@string/preferences_stats_at_bottom_summary"
+            app:defaultValue="false"
+            app:icon="@drawable/ic_gamepad" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="category_stream"
+        app:title="@string/preferences_category_title_video">
+        <Preference
+            app:key="quality_preset"
+            app:title="@string/preferences_quality_preset_title"
+            app:summary="@string/preferences_quality_preset_summary"
+            app:icon="@drawable/ic_resolution" />
+
+        <ListPreference
+            app:key="@string/preferences_resolution_key"
+            app:title="@string/preferences_resolution_title"
+            app:summary="%s"
+            app:icon="@drawable/ic_resolution"/>
+
+        <ListPreference
+            app:key="@string/preferences_fps_key"
+            app:title="@string/preferences_fps_title"
+            app:summary="%s"
+            app:icon="@drawable/ic_fps"/>
+
+        <EditTextPreference
+            app:key="@string/preferences_bitrate_key"
+            app:title="@string/preferences_bitrate_title"
+            app:icon="@drawable/ic_bitrate" />
+
+        <ListPreference
+            app:key="@string/preferences_codec_key"
+            app:title="@string/preferences_codec_title"
+            app:summary="%s"
+            app:icon="@drawable/ic_codec"/>
+
+        <ListPreference
+            app:key="@string/preferences_video_loss_mode_key"
+            app:title="@string/preferences_video_loss_mode_title"
+            app:entries="@array/video_loss_mode_entries"
+            app:entryValues="@array/video_loss_mode_values"
+            app:useSimpleSummaryProvider="true"
+            android:defaultValue="repair" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="category_controls"
+        app:title="@string/preferences_category_title_controls">
+        <SwitchPreference
             app:key="@string/preferences_swap_cross_moon_key"
             app:title="@string/preferences_swap_cross_moon_title"
             app:summary="@string/preferences_swap_cross_moon_summary"
@@ -29,10 +87,56 @@
             app:icon="@drawable/ic_gamepad" />
 
         <SwitchPreference
-            app:key="@string/preferences_auto_connect_enabled_key"
-            app:title="@string/preferences_auto_connect_enabled_title"
-            app:summary="@string/preferences_auto_connect_enabled_summary"
-            app:defaultValue="true" />
+            app:key="@string/preferences_rumble_enabled_key"
+            app:title="@string/preferences_rumble_enabled_title"
+            app:summary="@string/preferences_rumble_enabled_summary"
+            app:icon="@drawable/ic_rumble" 
+            app:defaultValue="true"
+            />
+
+        <androidx.preference.SeekBarPreference
+            app:key="@string/preferences_rumble_strength_key"
+            app:title="@string/preferences_rumble_strength_title"
+            app:summary="@string/preferences_rumble_strength_summary"
+            android:defaultValue="100"
+            app:min="0"
+            android:max="150"
+            app:showSeekBarValue="true" />
+
+        <SwitchPreference
+            app:key="@string/preferences_motion_enabled_key"
+            app:title="@string/preferences_motion_enabled_title"
+            app:summary="@string/preferences_motion_enabled_summary"
+            app:icon="@drawable/ic_motion" 
+            app:defaultValue="true"
+            />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="category_touch"
+        app:title="@string/preferences_category_title_touch">
+        <SwitchPreference
+            app:key="@string/preferences_button_haptic_enabled_key"
+            app:title="@string/preferences_button_haptic_enabled_title"
+            app:summary="@string/preferences_button_haptic_enabled_summary"
+            app:icon="@drawable/ic_button_haptic" 
+            app:defaultValue="true"
+            />
+
+        <ListPreference
+            app:key="@string/preferences_touchpad_overlay_key"
+            app:title="@string/preferences_touchpad_overlay_title"
+            app:summary="@string/preferences_touchpad_overlay_summary"
+            app:entries="@array/touchpad_overlay_entries"
+            app:entryValues="@array/touchpad_overlay_values"
+            app:useSimpleSummaryProvider="true"
+            android:defaultValue="while_touch" />
+
+        <SwitchPreference
+            app:key="@string/preferences_touchpad_zone_tint_key"
+            app:title="@string/preferences_touchpad_zone_tint_title"
+            app:summary="@string/preferences_touchpad_zone_tint_summary"
+            app:defaultValue="false" />
 
         <SwitchPreference
             app:key="@string/preferences_hidden_ps_enabled_key"
@@ -67,111 +171,6 @@
             app:seekBarIncrement="8"
             android:defaultValue="72"
             app:showSeekBarValue="true" />
-
-        <ListPreference
-            app:key="@string/preferences_touchpad_overlay_key"
-            app:title="@string/preferences_touchpad_overlay_title"
-            app:summary="@string/preferences_touchpad_overlay_summary"
-            app:entries="@array/touchpad_overlay_entries"
-            app:entryValues="@array/touchpad_overlay_values"
-            app:useSimpleSummaryProvider="true"
-            android:defaultValue="while_touch" />
-
-        <SwitchPreference
-            app:key="@string/preferences_touchpad_zone_tint_key"
-            app:title="@string/preferences_touchpad_zone_tint_title"
-            app:summary="@string/preferences_touchpad_zone_tint_summary"
-            app:defaultValue="false" />
-
-        <androidx.preference.SeekBarPreference
-            app:key="@string/preferences_rumble_strength_key"
-            app:title="@string/preferences_rumble_strength_title"
-            app:summary="@string/preferences_rumble_strength_summary"
-            android:defaultValue="100"
-            app:min="0"
-            android:max="150"
-            app:showSeekBarValue="true" />
-
-        <SwitchPreference
-            app:key="@string/preferences_stats_at_bottom_key"
-            app:title="@string/preferences_stats_at_bottom_title"
-            app:summary="@string/preferences_stats_at_bottom_summary"
-            app:defaultValue="false"
-            app:icon="@drawable/ic_gamepad" />
-
-        <SwitchPreference
-            app:key="@string/preferences_rumble_enabled_key"
-            app:title="@string/preferences_rumble_enabled_title"
-            app:summary="@string/preferences_rumble_enabled_summary"
-            app:icon="@drawable/ic_rumble" 
-            app:defaultValue="true"
-            />
-
-        <SwitchPreference
-            app:key="@string/preferences_motion_enabled_key"
-            app:title="@string/preferences_motion_enabled_title"
-            app:summary="@string/preferences_motion_enabled_summary"
-            app:icon="@drawable/ic_motion" 
-            app:defaultValue="true"
-            />
-
-        <SwitchPreference
-            app:key="@string/preferences_button_haptic_enabled_key"
-            app:title="@string/preferences_button_haptic_enabled_title"
-            app:summary="@string/preferences_button_haptic_enabled_summary"
-            app:icon="@drawable/ic_button_haptic" 
-            app:defaultValue="true"
-            />
-
-        <SwitchPreference
-            app:key="@string/preferences_log_verbose_key"
-            app:title="@string/preferences_log_verbose_title"
-            app:summary="@string/preferences_log_verbose_summary"
-            app:icon="@drawable/ic_log" 
-            app:defaultValue="false"
-            />
-
-        <Preference
-            app:key="logs"
-            app:summary="@string/preferences_logs_summary"
-            app:title="@string/preferences_logs_title"
-            app:fragment="com.gameblabla.chiaki.settings.SettingsLogsFragment"
-            app:icon="@drawable/ic_log"/>
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        app:key="category_stream"
-        app:title="@string/preferences_category_title_stream">
-        <ListPreference
-            app:key="@string/preferences_resolution_key"
-            app:title="@string/preferences_resolution_title"
-            app:summary="%s"
-            app:icon="@drawable/ic_resolution"/>
-
-        <ListPreference
-            app:key="@string/preferences_fps_key"
-            app:title="@string/preferences_fps_title"
-            app:summary="%s"
-            app:icon="@drawable/ic_fps"/>
-
-        <EditTextPreference
-            app:key="@string/preferences_bitrate_key"
-            app:title="@string/preferences_bitrate_title"
-            app:icon="@drawable/ic_bitrate" />
-
-        <ListPreference
-            app:key="@string/preferences_video_loss_mode_key"
-            app:title="@string/preferences_video_loss_mode_title"
-            app:entries="@array/video_loss_mode_entries"
-            app:entryValues="@array/video_loss_mode_values"
-            app:useSimpleSummaryProvider="true"
-            android:defaultValue="repair" />
-
-        <ListPreference
-            app:key="@string/preferences_codec_key"
-            app:title="@string/preferences_codec_title"
-            app:summary="%s"
-            app:icon="@drawable/ic_codec"/>
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -190,12 +189,30 @@
             app:icon="@drawable/ic_import"/>
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="@string/preferences_diagnostics_title">
+    <PreferenceCategory
+        app:key="category_diagnostics"
+        app:title="@string/preferences_diagnostics_title">
+        <SwitchPreference
+            app:key="@string/preferences_log_verbose_key"
+            app:title="@string/preferences_log_verbose_title"
+            app:summary="@string/preferences_log_verbose_summary"
+            app:icon="@drawable/ic_log" 
+            app:defaultValue="false"
+            />
+
+        <Preference
+            app:key="logs"
+            app:summary="@string/preferences_logs_summary"
+            app:title="@string/preferences_logs_title"
+            app:fragment="com.gameblabla.chiaki.settings.SettingsLogsFragment"
+            app:icon="@drawable/ic_log"/>
+
         <SwitchPreference
             app:key="@string/preferences_diagnostics_enabled_key"
             app:title="@string/preferences_diagnostics_enabled_title"
             app:summary="@string/preferences_diagnostics_enabled_summary"
             android:defaultValue="false" />
+
         <androidx.preference.SeekBarPreference
             app:key="@string/preferences_artificial_loss_key"
             app:title="@string/preferences_artificial_loss_title"

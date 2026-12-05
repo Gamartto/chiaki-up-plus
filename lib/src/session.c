@@ -758,7 +758,7 @@ static ChiakiErrorCode session_thread_request_session(ChiakiSession *session, Ch
 	}
 
 	CHIAKI_LOGI(session->log, "Sending session request");
-	chiaki_log_hexdump(session->log, CHIAKI_LOG_VERBOSE, (uint8_t *)buf, request_len);
+	// Not dumped: the request carries the registration key.
 
 	int sent = send(session_sock, buf, (size_t)request_len, 0);
 	if(sent < 0)

@@ -12,6 +12,7 @@ import android.text.InputType
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.*
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.gameblabla.chiaki.R
 import com.gameblabla.chiaki.common.Preferences
 import com.gameblabla.chiaki.common.exportAndShareAllSettings
@@ -144,6 +145,7 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 			registeredHostsPreference?.summary = getString(R.string.preferences_registered_hosts_summary, it)
 		})
 
+		preferenceScreen.findPreference<Preference>("quality_preset")?.setOnPreferenceClickListener { showQualityPresets(preferences); true }
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_export_settings_key))?.setOnPreferenceClickListener { exportSettings(); true }
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_import_settings_key))?.setOnPreferenceClickListener { importSettings(); true }
 	}
@@ -172,11 +174,31 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 
 	override fun getTitle(resources: Resources): String = resources.getString(R.string.title_settings)
 
+	private fun showQualityPresets(preferences: Preferences)
+	{
+		val activity = activity ?: return
+		val presets = Preferences.QualityPreset.values()
+		MaterialAlertDialogBuilder(activity)
+			.setTitle(R.string.preferences_quality_preset_title)
+			.setItems(presets.map { getString(it.title) }.toTypedArray()) { _, which ->
+				preferences.apply(presets[which])
+				// The rows read the store when they are built.
+				activity.recreate()
+			}
+			.show()
+	}
+
 	private fun exportSettings()
 	{
 		val activity = activity ?: return
-		exportDisposable.clear()
-		exportAndShareAllSettings(activity).addTo(exportDisposable)
+		MaterialAlertDialogBuilder(activity)
+			.setMessage(R.string.alert_message_export_warning)
+			.setPositiveButton(R.string.action_export_settings) { _, _ ->
+				exportDisposable.clear()
+				exportAndShareAllSettings(activity).addTo(exportDisposable)
+			}
+			.setNegativeButton(R.string.action_import_cancel, null)
+			.show()
 	}
 
 	private fun importSettings()

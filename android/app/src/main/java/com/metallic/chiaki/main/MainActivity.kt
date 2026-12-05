@@ -106,6 +106,9 @@ class MainActivity : AppCompatActivity()
 		binding.registerButton.setOnClickListener { showRegistration() }
 		binding.registerLabelButton.setOnClickListener { showRegistration() }
 
+		if(savedInstanceState == null)
+			deleteExportedSettings(this)
+
 		viewModel = ViewModelProvider(this, viewModelFactory { MainViewModel(getDatabase(this), Preferences(this)) })
 			.get(MainViewModel::class.java)
 
@@ -162,6 +165,7 @@ class MainActivity : AppCompatActivity()
 	override fun onStop()
 	{
 		super.onStop()
+		stopWakeWait()
 		viewModel.discoveryManager.pause()
 	}
 
@@ -279,7 +283,10 @@ class MainActivity : AppCompatActivity()
 		val preferences = Preferences(this)
 		if(!preferences.autoConnectEnabled)
 			return
+		// A console added by hand and also discovered is one console, not two.
 		val registered = hosts.filter { it.isRegistered }
+			.sortedBy { if(it is DiscoveredDisplayHost) 0 else 1 }
+			.distinctBy { it.registeredHost?.id }
 		if(registered.isEmpty())
 			return
 		val target = if(registered.size == 1)
@@ -292,6 +299,7 @@ class MainActivity : AppCompatActivity()
 
 	private fun connectTo(host: DisplayHost)
 	{
+		stopWakeWait()
 		val registeredHost = host.registeredHost ?: return
 		val connectInfo = ConnectInfo(host.isPS5, host.host, registeredHost.rpRegistKey, registeredHost.rpKey, Preferences(this).videoProfile)
 		Intent(this, StreamActivity::class.java).let {
@@ -320,9 +328,10 @@ class MainActivity : AppCompatActivity()
 		{
 			override fun run()
 			{
-				val current = hostsCache.find { it.host == host.host }
-				val awake = current != null && (current !is DiscoveredDisplayHost ||
-						current.discoveredHost.state != DiscoveryHost.State.STANDBY)
+				// Only discovery knows the state: a manual entry always looks awake.
+				val current = hostsCache.filterIsInstance<DiscoveredDisplayHost>()
+					.find { it.host == host.host }
+				val awake = current != null && current.discoveredHost.state != DiscoveryHost.State.STANDBY
 				if(awake)
 				{
 					stopWakeWait()

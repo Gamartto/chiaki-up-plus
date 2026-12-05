@@ -87,19 +87,13 @@ from the on-screen views. Both end in `session.setControllerState` →
   Renaming any of them compiles fine and crashes on the first event. The
   release build keeps the package (`-dontobfuscate` plus a `-keep`), which is
   what makes this survivable at all.
-- **`targetSdk 35` eats `KEYCODE_BACK`** unless the activity opts out; the
-  manifest carries `enableOnBackInvokedCallback="false"` for that reason.
 - **New switches must be whitelisted in `DataStore`** (`settings/SettingsFragment.kt`),
   otherwise `PreferenceDataStore` discards the write and the UI keeps a value the
   code never sees. This has bitten twice.
-- **The stream overlay bar positions its switches with fixed margins** (200 dp for
-  "Touchpad only"), so anything added there competes for the same space on
-  narrower screens.
 - **The video profile is read from preferences when `StreamActivity` starts**, not
-  from the intent, so a bitrate change can simply recreate the activity. Keep it
-  that way.
-- **No automated tests exist** in either language. The safety net is the CI build
-  plus manual runs on the device.
+  from the intent.
+- **Tests:** the C library tests live in `test/`, the JVM (Robolectric) tests in
+  `android/app/src/test`. CI runs both on every push.
 
 ## Build and CI
 

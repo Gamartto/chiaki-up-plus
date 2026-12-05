@@ -38,6 +38,27 @@ static char *strdup_jni(const char *str)
 	return r;
 }
 
+// Console text is real UTF-8. NewStringUTF() expects Java's "modified" UTF-8, so
+// the String is built by Java from the bytes instead.
+static jstring jnistr_from_utf8(JNIEnv *env, const char *str)
+{
+	if(!str)
+		return NULL;
+	jsize len = (jsize)strlen(str);
+	jbyteArray bytes = E->NewByteArray(env, len);
+	if(!bytes)
+		return NULL;
+	E->SetByteArrayRegion(env, bytes, 0, len, (const jbyte *)str);
+	jclass string_class = E->FindClass(env, "java/lang/String");
+	jmethodID ctor = E->GetMethodID(env, string_class, "<init>", "([BLjava/lang/String;)V");
+	jstring charset = E->NewStringUTF(env, "UTF-8");
+	jstring r = (jstring)E->NewObject(env, string_class, ctor, bytes, charset);
+	E->DeleteLocalRef(env, charset);
+	E->DeleteLocalRef(env, string_class);
+	E->DeleteLocalRef(env, bytes);
+	return r;
+}
+
 jobject jnistr_from_ascii(JNIEnv *env, const char *str)
 {
 	if(!str)
@@ -201,8 +222,7 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 		case CHIAKI_EVENT_KEYBOARD_OPEN:
 		case CHIAKI_EVENT_KEYBOARD_TEXT_CHANGE:
 		{
-			char *text = strdup_jni(event->keyboard.text_str);
-			jstring text_java = text ? E->NewStringUTF(env, text) : NULL;
+			jstring text_java = jnistr_from_utf8(env, event->keyboard.text_str);
 			E->CallVoidMethod(env, session->java_session,
 					event->type == CHIAKI_EVENT_KEYBOARD_OPEN
 						? session->java_session_event_keyboard_open_meth
@@ -210,7 +230,6 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 					text_java);
 			if(text_java)
 				E->DeleteLocalRef(env, text_java);
-			free(text);
 			break;
 		}
 		case CHIAKI_EVENT_KEYBOARD_REMOTE_CLOSE:
@@ -293,7 +312,8 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	jobject codec_obj = E->GetObjectField(env, connect_video_profile_obj, E->GetFieldID(env, connect_video_profile_class, "codec", "L"BASE_PACKAGE"/Codec;"));
 	jclass codec_class = E->GetObjectClass(env, codec_obj);
 	jint target_value = E->GetIntField(env, codec_obj, E->GetFieldID(env, codec_class, "value", "I"));
-	connect_info.video_profile.codec = (ChiakiCodec)target_value;
+	// A PS4 only streams H.264.
+	connect_info.video_profile.codec = connect_info.ps5 ? (ChiakiCodec)target_value : CHIAKI_CODEC_H264;
 
 	connect_info.video_profile_auto_downgrade = true;
 
@@ -306,7 +326,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	memset(session, 0, sizeof(AndroidChiakiSession));
 	session->log = log;
 	err = android_chiaki_video_decoder_init(&session->video_decoder, log, connect_info.video_profile.width, connect_info.video_profile.height,
-			connect_info.ps5 ? connect_info.video_profile.codec : CHIAKI_CODEC_H264);
+			connect_info.video_profile.codec, connect_info.video_profile.max_fps);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		free(session);
@@ -448,7 +468,7 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	ChiakiVideoReceiverDebug debug;
 	chiaki_session_get_video_debug(&session->session, &debug);
 
-	jlong values[11];
+	jlong values[12];
 	values[0] = (jlong)bytes;
 	values[1] = (jlong)packets_received;
 	values[2] = (jlong)packets_lost;
@@ -460,10 +480,11 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	values[8] = (jlong)debug.keyframes_seen;
 	values[9] = (jlong)debug.idr_recovered;
 	values[10] = (jlong)debug.frames_held;
+	values[11] = (jlong)android_chiaki_video_decoder_get_frames(&session->video_decoder);
 
-	jlongArray arr = (*env)->NewLongArray(env, 11);
+	jlongArray arr = (*env)->NewLongArray(env, 12);
 	if(arr)
-		(*env)->SetLongArrayRegion(env, arr, 0, 11, values);
+		(*env)->SetLongArrayRegion(env, arr, 0, 12, values);
 	return arr;
 }
 
@@ -487,10 +508,22 @@ JNIEXPORT void JNICALL JNI_FCN(sessionSetLossMode)(JNIEnv *env, jobject obj, jlo
 JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardText)(JNIEnv *env, jobject obj, jlong ptr, jstring text)
 {
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
-	const char *text_str = text ? (*env)->GetStringUTFChars(env, text, NULL) : NULL;
-	ChiakiErrorCode err = chiaki_session_keyboard_set_text(&session->session, text_str ? text_str : "");
-	if(text_str)
-		(*env)->ReleaseStringUTFChars(env, text, text_str);
+	if(!text)
+		return chiaki_session_keyboard_set_text(&session->session, "");
+	// GetStringUTFChars() would encode emoji as surrogate pairs, which is not UTF-8.
+	jclass string_class = E->GetObjectClass(env, text);
+	jmethodID get_bytes = E->GetMethodID(env, string_class, "getBytes", "(Ljava/lang/String;)[B");
+	jstring charset = E->NewStringUTF(env, "UTF-8");
+	jbyteArray bytes = (jbyteArray)E->CallObjectMethod(env, text, get_bytes, charset);
+	if(!bytes)
+		return CHIAKI_ERR_MEMORY;
+	jsize len = E->GetArrayLength(env, bytes);
+	char *str = calloc((size_t)len + 1, 1);
+	if(!str)
+		return CHIAKI_ERR_MEMORY;
+	E->GetByteArrayRegion(env, bytes, 0, len, (jbyte *)str);
+	ChiakiErrorCode err = chiaki_session_keyboard_set_text(&session->session, str);
+	free(str);
 	return err;
 }
 

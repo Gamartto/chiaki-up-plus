@@ -17,8 +17,10 @@ def chiakiVersionPatch = grepVersionComponent(rootCMakeListsContent, "CHIAKI_VER
 def chiakiVersion = "$chiakiVersionMajor.$chiakiVersionMinor.$chiakiVersionPatch"
 // The fork has its own version line; the upstream base is stated in the README
 // and the release notes instead of being encoded in the tag.
-def forkVersion = project.findProperty("forkVersion") ?: "1.0.0"
-def forkVersionCode = (project.findProperty("forkVersionCode") ?: "100") as Integer
+// The defaults apply to every build that is not a tag (local or CI) and must stay
+// at or above the last release, or Android refuses to install over it.
+def forkVersion = project.findProperty("forkVersion") ?: "1.5.0-dev"
+def forkVersionCode = (project.findProperty("forkVersionCode") ?: "10500") as Integer
 println("Determined Chiaki Version: $chiakiVersion (fork $forkVersion)")
 
 android {
@@ -48,6 +50,10 @@ android {
                         "-DCMAKE_CXX_FLAGS=-std=c++17"
             }
         }
+    }
+    lint {
+        // Untranslated strings fall back to English.
+        disable 'MissingTranslation'
     }
     buildFeatures {
         viewBinding true

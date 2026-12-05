@@ -14,12 +14,18 @@ class ChiakiRxLog(levelMask: Int)
 		it.onNext("")
 	}
 	private val accMutex = ReentrantLock()
+
+	private companion object
+	{
+		const val MAX_CHARS = 64 * 1024
+	}
 	val logText: Observable<String> get() = accSubject
 
 	val log = ChiakiLog(levelMask, callback = { level, text ->
 		accMutex.withLock {
 			val cur = accSubject.value ?: ""
-			accSubject.onNext(cur + (if(cur.isEmpty()) "" else "\n") + ChiakiLog.formatLog(level, text))
+			val next = cur + (if(cur.isEmpty()) "" else "\n") + ChiakiLog.formatLog(level, text)
+			accSubject.onNext(next.takeLast(MAX_CHARS))
 		}
 	})
 }

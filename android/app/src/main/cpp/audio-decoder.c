@@ -129,10 +129,17 @@ static void android_chiaki_audio_decoder_header(ChiakiAudioHeader *header, void 
 	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_SAMPLE_RATE, header->rate);
 	// AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_PCM_ENCODING)
 
-	AMediaCodec_configure(decoder->codec, format, NULL, NULL, 0); // TODO: check result
-	AMediaCodec_start(decoder->codec); // TODO: check result
-
+	media_status_t status = AMediaCodec_configure(decoder->codec, format, NULL, NULL, 0);
+	if(status == AMEDIA_OK)
+		status = AMediaCodec_start(decoder->codec);
 	AMediaFormat_delete(format);
+	if(status != AMEDIA_OK)
+	{
+		CHIAKI_LOGE(decoder->log, "Failed to start audio decoder: %d", (int)status);
+		AMediaCodec_delete(decoder->codec);
+		decoder->codec = NULL;
+		goto beach;
+	}
 
 	ChiakiErrorCode err = chiaki_thread_create(&decoder->output_thread, android_chiaki_audio_decoder_output_thread_func, decoder);
 	if(err != CHIAKI_ERR_SUCCESS)
@@ -140,6 +147,7 @@ static void android_chiaki_audio_decoder_header(ChiakiAudioHeader *header, void 
 		CHIAKI_LOGE(decoder->log, "Failed to create output thread for AMediaCodec");
 		AMediaCodec_delete(decoder->codec);
 		decoder->codec = NULL;
+		goto beach;
 	}
 
 	uint8_t opus_id_head[0x13];

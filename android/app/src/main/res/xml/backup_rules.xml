@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The database holds the console keys and the files hold logs: neither leaves the device. -->
+<full-backup-content>
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="external" path="." />
+</full-backup-content>

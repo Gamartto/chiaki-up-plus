@@ -9,6 +9,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.gameblabla.chiaki.common.LogManager
 import com.gameblabla.chiaki.lib.*
+import java.util.concurrent.Executors
 
 sealed class StreamState
 object StreamStateIdle: StreamState()
@@ -17,6 +18,8 @@ object StreamStateConnected: StreamState()
 data class StreamStateCreateError(val error: CreateError): StreamState()
 data class StreamStateQuit(val reason: QuitReason, val reasonString: String?): StreamState()
 data class StreamStateLoginPinRequest(val pinIncorrect: Boolean): StreamState()
+
+private val teardownExecutor = Executors.newSingleThreadExecutor()
 
 class StreamSession(
 	connectInfo: ConnectInfo,
@@ -87,9 +90,15 @@ class StreamSession(
 	fun shutdown()
 	{
 		generation++
-		session?.stop()
-		session?.dispose()
+		session?.let { old ->
+			// The decoder has to let go of the surface now; joining the native threads
+			// can take seconds and must not block the UI.
+			old.setSurface(null)
+			old.stop()
+			teardownExecutor.execute { old.dispose() }
+		}
 		session = null
+		_keyboardState.value = null
 		_state.value = StreamStateIdle
 		//surfaceTexture?.release()
 	}
@@ -99,11 +108,10 @@ class StreamSession(
 	 * bitrate changes: the console reads it from the launch spec and never
 	 * renegotiates, so the only way to apply it is a fresh session.
 	 */
-	fun restartWithProfile(profile: ConnectVideoProfile)
+	fun shutdownForProfile(profile: ConnectVideoProfile)
 	{
 		shutdown()
 		connectInfo = connectInfo.copy(videoProfile = profile)
-		resume()
 	}
 
 	fun pause()

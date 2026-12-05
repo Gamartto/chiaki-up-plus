@@ -32,10 +32,26 @@ class Preferences(context: Context)
 		FPS_60("60", R.string.preferences_fps_title_60, VideoFPSPreset.FPS_60)
 	}
 
+	enum class QualityPreset(@StringRes val title: Int, val resolution: Resolution, val fps: FPS, val bitrate: Int?)
+	{
+		DEFAULT(R.string.quality_preset_default, Resolution.RES_720P, FPS.FPS_60, null),
+		PERFORMANCE(R.string.quality_preset_performance, Resolution.RES_720P, FPS.FPS_60, 10000),
+		BALANCED(R.string.quality_preset_balanced, Resolution.RES_1080P, FPS.FPS_60, 15000),
+		QUALITY(R.string.quality_preset_quality, Resolution.RES_1080P, FPS.FPS_60, 30000)
+	}
+
+	fun apply(preset: QualityPreset)
+	{
+		resolution = preset.resolution
+		fps = preset.fps
+		bitrate = preset.bitrate
+	}
+
 	enum class Codec(val value: String, @StringRes val title: Int, val codec: com.gameblabla.chiaki.lib.Codec)
 	{
 		CODEC_H264("h264", R.string.preferences_codec_title_h264, com.gameblabla.chiaki.lib.Codec.CODEC_H264),
-		CODEC_H265("h265", R.string.preferences_codec_title_h265, com.gameblabla.chiaki.lib.Codec.CODEC_H265)
+		CODEC_H265("h265", R.string.preferences_codec_title_h265, com.gameblabla.chiaki.lib.Codec.CODEC_H265),
+		CODEC_H265_HDR("h265_hdr", R.string.preferences_codec_title_h265_hdr, com.gameblabla.chiaki.lib.Codec.CODEC_H265_HDR)
 	}
 
 	companion object

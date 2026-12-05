@@ -3,6 +3,21 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## 1.5.0
+
+- **Frame loss handling is selectable:** show, request repair (default, with backoff) or
+  freeze the last good frame while repairing.
+- PS4 streams are always H.264, and keyframes are detected correctly.
+- Fixed: accents in the console keyboard, keyboard cancel, reconnect reopening in the
+  background, stuck buttons, duplicated consoles on import, autoconnect running after
+  leaving, motion on landscape-natural devices.
+- Security: console keys no longer reach the logs or Android backups; the exported file
+  is removed on the next launch.
+- Low latency decoder hints, surface frame rate, Wi-Fi low latency lock, shorter audio
+  buffer, session teardown off the UI thread, warning when no video arrives.
+- Rumble on the controller, quality presets, experimental HDR, Spanish translation,
+  reorganised settings, overlay in two rows.
+
 ## 1.4.1
 
 - **The keyframe request is off.** It worked - the console answered 2 of 2 - but on a
