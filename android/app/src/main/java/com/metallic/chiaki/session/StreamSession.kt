@@ -9,6 +9,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.gameblabla.chiaki.common.LogManager
 import com.gameblabla.chiaki.lib.*
+import java.util.concurrent.Executors
 
 sealed class StreamState
 object StreamStateIdle: StreamState()
@@ -18,12 +19,15 @@ data class StreamStateCreateError(val error: CreateError): StreamState()
 data class StreamStateQuit(val reason: QuitReason, val reasonString: String?): StreamState()
 data class StreamStateLoginPinRequest(val pinIncorrect: Boolean): StreamState()
 
+private val teardownExecutor = Executors.newSingleThreadExecutor()
+
 class StreamSession(
 	connectInfo: ConnectInfo,
 	val logManager: LogManager,
 	val logVerbose: Boolean,
 	val input: StreamInput,
-	private val artificialLossEveryN: Int = 0
+	private val artificialLossEveryN: Int = 0,
+	private var lossMode: Int = 0
 )
 {
 	// Mutable because the video profile is part of the launch specification: a new
@@ -86,9 +90,15 @@ class StreamSession(
 	fun shutdown()
 	{
 		generation++
-		session?.stop()
-		session?.dispose()
+		session?.let { old ->
+			// The decoder has to let go of the surface now; joining the native threads
+			// can take seconds and must not block the UI.
+			old.setSurface(null)
+			old.stop()
+			teardownExecutor.execute { old.dispose() }
+		}
 		session = null
+		_keyboardState.value = null
 		_state.value = StreamStateIdle
 		//surfaceTexture?.release()
 	}
@@ -98,11 +108,10 @@ class StreamSession(
 	 * bitrate changes: the console reads it from the launch spec and never
 	 * renegotiates, so the only way to apply it is a fresh session.
 	 */
-	fun restartWithProfile(profile: ConnectVideoProfile)
+	fun shutdownForProfile(profile: ConnectVideoProfile)
 	{
 		shutdown()
 		connectInfo = connectInfo.copy(videoProfile = profile)
-		resume()
 	}
 
 	fun pause()
@@ -125,7 +134,14 @@ class StreamSession(
 			}
 			if(artificialLossEveryN > 0)
 				session.setArtificialLoss(artificialLossEveryN)
-			session.start()
+			session.setLossMode(lossMode)
+			val startError = session.start()
+			if(!startError.isSuccess)
+			{
+				session.dispose(started = false)
+				_state.value = StreamStateCreateError(CreateError(startError))
+				return
+			}
 			val surface = surface
 			if(surface != null)
 				session.setSurface(surface)
@@ -215,6 +231,12 @@ class StreamSession(
 	fun setArtificialLoss(everyN: Int)
 	{
 		session?.setArtificialLoss(everyN)
+	}
+
+	fun setLossMode(mode: Int)
+	{
+		lossMode = mode
+		session?.setLossMode(mode)
 	}
 
 	fun setLoginPin(pin: String)

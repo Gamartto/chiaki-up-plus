@@ -56,7 +56,7 @@ class SettingsLogsFragment: AppCompatDialogFragment(), TitleFragment
 		{
 			override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int)
 			{
-				val pos = viewHolder.adapterPosition
+				val pos = viewHolder.bindingAdapterPosition
 				val file = viewModel.sessionLogs.value?.getOrNull(pos) ?: return
 				viewModel.deleteLog(file)
 			}

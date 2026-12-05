@@ -59,7 +59,8 @@ class DiscoveryManager
 		it.onNext(listOf())
 	}.toSerialized()
 
-	private var discoveredHostsSubjectRaw: Subject<List<DiscoveryHost>> = BehaviorSubject.create<List<DiscoveryHost>>().also { subject ->
+	// Fed from both the native discovery thread and the UI thread.
+	private var discoveredHostsSubjectRaw: Subject<List<DiscoveryHost>> = BehaviorSubject.create<List<DiscoveryHost>>().toSerialized().also { subject ->
 		subject.debounce { hosts ->
 				if(hosts.isEmpty())
 					Observable.timer(DEBOUNCE_EMPTY_MS, TimeUnit.MILLISECONDS)

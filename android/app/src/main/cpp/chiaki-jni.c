@@ -38,6 +38,27 @@ static char *strdup_jni(const char *str)
 	return r;
 }
 
+// Console text is real UTF-8. NewStringUTF() expects Java's "modified" UTF-8, so
+// the String is built by Java from the bytes instead.
+static jstring jnistr_from_utf8(JNIEnv *env, const char *str)
+{
+	if(!str)
+		return NULL;
+	jsize len = (jsize)strlen(str);
+	jbyteArray bytes = E->NewByteArray(env, len);
+	if(!bytes)
+		return NULL;
+	E->SetByteArrayRegion(env, bytes, 0, len, (const jbyte *)str);
+	jclass string_class = E->FindClass(env, "java/lang/String");
+	jmethodID ctor = E->GetMethodID(env, string_class, "<init>", "([BLjava/lang/String;)V");
+	jstring charset = E->NewStringUTF(env, "UTF-8");
+	jstring r = (jstring)E->NewObject(env, string_class, ctor, bytes, charset);
+	E->DeleteLocalRef(env, charset);
+	E->DeleteLocalRef(env, string_class);
+	E->DeleteLocalRef(env, bytes);
+	return r;
+}
+
 jobject jnistr_from_ascii(JNIEnv *env, const char *str)
 {
 	if(!str)
@@ -88,18 +109,28 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved)
 	return JNI_VERSION;
 }
 
-JNIEnv *attach_thread_jni()
+JNIEnv *attach_thread_jni(bool *attached)
 {
+	*attached = false;
 	JNIEnv *env;
 	int r = (*global_vm)->GetEnv(global_vm, (void **)&env, JNI_VERSION);
 	if(r == JNI_OK)
 		return env;
 
 	if((*global_vm)->AttachCurrentThread(global_vm, &env, NULL) == 0)
+	{
+		*attached = true;
 		return env;
+	}
 
 	CHIAKI_LOGE(&global_log, "Failed to get JNIEnv from JavaVM or attach");
 	return NULL;
+}
+
+void detach_thread_jni(bool attached)
+{
+	if(attached)
+		(*global_vm)->DetachCurrentThread(global_vm);
 }
 
 JNIEXPORT jstring JNICALL JNI_FCN(errorCodeToString)(JNIEnv *env, jobject obj, jint value)
@@ -170,7 +201,8 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 {
 	AndroidChiakiSession *session = user;
 
-	JNIEnv *env = attach_thread_jni();
+	bool attached;
+	JNIEnv *env = attach_thread_jni(&attached);
 	if(!env)
 		return;
 
@@ -201,8 +233,7 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 		case CHIAKI_EVENT_KEYBOARD_OPEN:
 		case CHIAKI_EVENT_KEYBOARD_TEXT_CHANGE:
 		{
-			char *text = strdup_jni(event->keyboard.text_str);
-			jstring text_java = text ? E->NewStringUTF(env, text) : NULL;
+			jstring text_java = jnistr_from_utf8(env, event->keyboard.text_str);
 			E->CallVoidMethod(env, session->java_session,
 					event->type == CHIAKI_EVENT_KEYBOARD_OPEN
 						? session->java_session_event_keyboard_open_meth
@@ -210,7 +241,6 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 					text_java);
 			if(text_java)
 				E->DeleteLocalRef(env, text_java);
-			free(text);
 			break;
 		}
 		case CHIAKI_EVENT_KEYBOARD_REMOTE_CLOSE:
@@ -227,7 +257,7 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 			break;
 	}
 
-	(*global_vm)->DetachCurrentThread(global_vm);
+	detach_thread_jni(attached);
 }
 
 JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject result, jobject connect_info_obj, jstring log_file_str, jboolean log_verbose, jobject java_session)
@@ -293,7 +323,8 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	jobject codec_obj = E->GetObjectField(env, connect_video_profile_obj, E->GetFieldID(env, connect_video_profile_class, "codec", "L"BASE_PACKAGE"/Codec;"));
 	jclass codec_class = E->GetObjectClass(env, codec_obj);
 	jint target_value = E->GetIntField(env, codec_obj, E->GetFieldID(env, codec_class, "value", "I"));
-	connect_info.video_profile.codec = (ChiakiCodec)target_value;
+	// A PS4 only streams H.264.
+	connect_info.video_profile.codec = connect_info.ps5 ? (ChiakiCodec)target_value : CHIAKI_CODEC_H264;
 
 	connect_info.video_profile_auto_downgrade = true;
 
@@ -306,7 +337,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	memset(session, 0, sizeof(AndroidChiakiSession));
 	session->log = log;
 	err = android_chiaki_video_decoder_init(&session->video_decoder, log, connect_info.video_profile.width, connect_info.video_profile.height,
-			connect_info.ps5 ? connect_info.video_profile.codec : CHIAKI_CODEC_H264);
+			connect_info.video_profile.codec, connect_info.video_profile.max_fps);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		free(session);
@@ -445,11 +476,10 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	/* Recovery counters: what broke, how often a keyframe was asked for and how long
 	 * the last repair took. Read here so the debug overlay can show them on screen
 	 * instead of making anyone dig through log files. */
-	ChiakiVideoReceiverDebug debug = { 0 };
-	if(session->session.stream_connection.video_receiver)
-		chiaki_video_receiver_get_debug(session->session.stream_connection.video_receiver, &debug);
+	ChiakiVideoReceiverDebug debug;
+	chiaki_session_get_video_debug(&session->session, &debug);
 
-	jlong values[10];
+	jlong values[15];
 	values[0] = (jlong)bytes;
 	values[1] = (jlong)packets_received;
 	values[2] = (jlong)packets_lost;
@@ -460,10 +490,15 @@ JNIEXPORT jlongArray JNICALL JNI_FCN(sessionStats)(JNIEnv *env, jobject obj, jlo
 	values[7] = (jlong)debug.last_recovery_ms;
 	values[8] = (jlong)debug.keyframes_seen;
 	values[9] = (jlong)debug.idr_recovered;
+	values[10] = (jlong)debug.frames_held;
+	values[11] = (jlong)android_chiaki_video_decoder_get_frames(&session->video_decoder);
+	values[12] = (jlong)debug.refs_missing;
+	values[13] = (jlong)debug.refs_recovered;
+	values[14] = (jlong)debug.packets_late;
 
-	jlongArray arr = (*env)->NewLongArray(env, 10);
+	jlongArray arr = (*env)->NewLongArray(env, 15);
 	if(arr)
-		(*env)->SetLongArrayRegion(env, arr, 0, 10, values);
+		(*env)->SetLongArrayRegion(env, arr, 0, 15, values);
 	return arr;
 }
 
@@ -476,13 +511,33 @@ JNIEXPORT void JNICALL JNI_FCN(sessionSetArtificialLoss)(JNIEnv *env, jobject ob
 	chiaki_session_set_artificial_video_loss(&session->session, (unsigned int)(every_n > 0 ? every_n : 0));
 }
 
+JNIEXPORT void JNICALL JNI_FCN(sessionSetLossMode)(JNIEnv *env, jobject obj, jlong ptr, jint mode)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	if(mode < CHIAKI_LOSS_MODE_SHOW || mode > CHIAKI_LOSS_MODE_FREEZE)
+		mode = CHIAKI_LOSS_MODE_SHOW;
+	chiaki_session_set_video_loss_mode(&session->session, (ChiakiLossMode)mode);
+}
+
 JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardText)(JNIEnv *env, jobject obj, jlong ptr, jstring text)
 {
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
-	const char *text_str = text ? (*env)->GetStringUTFChars(env, text, NULL) : NULL;
-	ChiakiErrorCode err = chiaki_session_keyboard_set_text(&session->session, text_str ? text_str : "");
-	if(text_str)
-		(*env)->ReleaseStringUTFChars(env, text, text_str);
+	if(!text)
+		return chiaki_session_keyboard_set_text(&session->session, "");
+	// GetStringUTFChars() would encode emoji as surrogate pairs, which is not UTF-8.
+	jclass string_class = E->GetObjectClass(env, text);
+	jmethodID get_bytes = E->GetMethodID(env, string_class, "getBytes", "(Ljava/lang/String;)[B");
+	jstring charset = E->NewStringUTF(env, "UTF-8");
+	jbyteArray bytes = (jbyteArray)E->CallObjectMethod(env, text, get_bytes, charset);
+	if(!bytes)
+		return CHIAKI_ERR_MEMORY;
+	jsize len = E->GetArrayLength(env, bytes);
+	char *str = calloc((size_t)len + 1, 1);
+	if(!str)
+		return CHIAKI_ERR_MEMORY;
+	E->GetByteArrayRegion(env, bytes, 0, len, (jbyte *)str);
+	ChiakiErrorCode err = chiaki_session_keyboard_set_text(&session->session, str);
+	free(str);
 	return err;
 }
 
@@ -575,7 +630,8 @@ static void android_discovery_service_cb(ChiakiDiscoveryHost *hosts, size_t host
 
 	CHIAKI_LOGI(&global_log, "JNI Discovery Callback got %llu hosts", (unsigned long long)hosts_count);
 
-	JNIEnv *env = attach_thread_jni();
+	bool attached;
+	JNIEnv *env = attach_thread_jni(&attached);
 	if(!env)
 		return;
 
@@ -615,7 +671,7 @@ static void android_discovery_service_cb(ChiakiDiscoveryHost *hosts, size_t host
 
 	E->CallVoidMethod(env, service->java_service, service->java_service_hosts_updated_meth, r);
 
-	(*global_vm)->DetachCurrentThread(global_vm);
+	detach_thread_jni(attached);
 }
 
 static ChiakiErrorCode sockaddr_from_java(JNIEnv *env, jobject /*InetSocketAddress*/ sockaddr_obj, struct sockaddr **addr, size_t *addr_size)
@@ -650,7 +706,7 @@ static ChiakiErrorCode sockaddr_from_java(JNIEnv *env, jobject /*InetSocketAddre
 		memset(inaddr6, 0, sizeof(*inaddr6));
 		inaddr6->sin6_family = AF_INET6;
 		jbyte *bytes = E->GetByteArrayElements(env, addr_byte_array, NULL);
-		memcpy(&inaddr6->sin6_addr.in6_u, bytes, sizeof(inaddr6->sin6_addr.in6_u));
+		memcpy(&inaddr6->sin6_addr, bytes, sizeof(inaddr6->sin6_addr));
 		E->ReleaseByteArrayElements(env, addr_byte_array, bytes, JNI_ABORT);
 		inaddr6->sin6_port = htons(port);
 
@@ -688,6 +744,8 @@ JNIEXPORT void JNICALL JNI_FCN(discoveryServiceCreate)(JNIEnv *env, jobject obj,
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		CHIAKI_LOGE(&global_log, "Failed to get sockaddr from InetSocketAddress");
+		free(service);
+		service = NULL;
 		goto beach;
 	}
 
@@ -725,6 +783,7 @@ JNIEXPORT void JNICALL JNI_FCN(discoveryServiceCreate)(JNIEnv *env, jobject obj,
 		E->DeleteGlobalRef(env, service->host_state_ready);
 		E->DeleteGlobalRef(env, service->host_class);
 		free(service);
+		service = NULL;
 		goto beach;
 	}
 
@@ -787,7 +846,8 @@ static void android_chiaki_regist_cb(ChiakiRegistEvent *event, void *user)
 {
 	AndroidChiakiRegist *regist = user;
 
-	JNIEnv *env = attach_thread_jni();
+	bool attached;
+	JNIEnv *env = attach_thread_jni(&attached);
 	if(!env)
 		return;
 
@@ -822,7 +882,7 @@ static void android_chiaki_regist_cb(ChiakiRegistEvent *event, void *user)
 	if(java_event)
 		E->CallVoidMethod(env, regist->java_regist, regist->java_regist_event_meth, java_event);
 
-	(*global_vm)->DetachCurrentThread(global_vm);
+	detach_thread_jni(attached);
 }
 
 static void android_chiaki_regist_fini_partial(JNIEnv *env, AndroidChiakiRegist *regist)

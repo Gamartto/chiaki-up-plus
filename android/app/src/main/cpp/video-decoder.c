@@ -6,25 +6,34 @@
 
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
+#include <android/native_window.h>
 #include <android/native_window_jni.h>
 
 #include <string.h>
 #include <unistd.h>
 
-#define INPUT_BUFFER_TIMEOUT_MS 10
+// Dropping a frame damages every frame built on it, so a decoder that is briefly
+// behind (a burst after a network stall) is worth waiting for.
+#define INPUT_BUFFER_TIMEOUT_MS 40
+// Frames are returned as soon as they exist; the timeout only bounds how long a
+// shutdown can go unnoticed.
+#define OUTPUT_BUFFER_TIMEOUT_MS 100
 
 static void *android_chiaki_video_decoder_output_thread_func(void *user);
 
-ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *decoder, ChiakiLog *log, int32_t target_width, int32_t target_height, ChiakiCodec codec)
+ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *decoder, ChiakiLog *log, int32_t target_width, int32_t target_height, ChiakiCodec codec, uint32_t fps)
 {
 	decoder->log = log;
 	decoder->codec = NULL;
+	decoder->window = NULL;
 	decoder->timestamp_cur = 0;
 	decoder->target_width = target_width;
 	decoder->target_height = target_height;
 	decoder->target_codec = codec;
 	decoder->shutdown_output = false;
 	decoder->stats_bytes = 0;
+	decoder->stats_frames = 0;
+	decoder->target_fps = (int32_t)fps;
 	return chiaki_mutex_init(&decoder->codec_mutex, false);
 }
 
@@ -53,6 +62,13 @@ static void kill_decoder_locked(AndroidChiakiVideoDecoder *decoder)
 	AMediaCodec_delete(decoder->codec);
 	decoder->codec = NULL;
 	decoder->shutdown_output = false;
+	// One reference was taken per surface; without this each rotation or trip to
+	// the background keeps the old one alive.
+	if(decoder->window)
+	{
+		ANativeWindow_release(decoder->window);
+		decoder->window = NULL;
+	}
 }
 
 static void kill_decoder(AndroidChiakiVideoDecoder *decoder)
@@ -67,6 +83,53 @@ void android_chiaki_video_decoder_fini(AndroidChiakiVideoDecoder *decoder)
 	if(decoder->codec)
 		kill_decoder(decoder);
 	chiaki_mutex_fini(&decoder->codec_mutex);
+}
+
+// Tells the compositor the stream rate so 90/120 Hz panels can pick a matching mode.
+static void apply_frame_rate(AndroidChiakiVideoDecoder *decoder)
+{
+	if(!decoder->window || decoder->target_fps <= 0)
+		return;
+	if(ANativeWindow_setFrameRate(decoder->window, (float)decoder->target_fps,
+			ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) != 0)
+		CHIAKI_LOGW(decoder->log, "Failed to set the surface frame rate");
+}
+
+// Creates, configures and starts decoder->codec. Low latency keys are hints; if a
+// decoder rejects them the caller tries again without.
+static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, bool low_latency)
+{
+	decoder->codec = AMediaCodec_createDecoderByType(mime);
+	if(!decoder->codec)
+	{
+		CHIAKI_LOGE(decoder->log, "Failed to create AMediaCodec for mime type %s", mime);
+		return false;
+	}
+
+	AMediaFormat *format = AMediaFormat_new();
+	AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, mime);
+	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, decoder->target_width);
+	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, decoder->target_height);
+	if(low_latency)
+	{
+		AMediaFormat_setInt32(format, "low-latency", 1);
+		AMediaFormat_setInt32(format, "priority", 0); // realtime
+		// Qualcomm decoders; unknown keys are ignored elsewhere.
+		AMediaFormat_setInt32(format, "vendor.qti-ext-dec-low-latency.enable", 1);
+	}
+
+	media_status_t r = AMediaCodec_configure(decoder->codec, format, decoder->window, NULL, 0);
+	AMediaFormat_delete(format);
+	if(r == AMEDIA_OK)
+		r = AMediaCodec_start(decoder->codec);
+	if(r != AMEDIA_OK)
+	{
+		CHIAKI_LOGW(decoder->log, "Failed to start video decoder (low latency %d): %d", (int)low_latency, (int)r);
+		AMediaCodec_delete(decoder->codec);
+		decoder->codec = NULL;
+		return false;
+	}
+	return true;
 }
 
 void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder, JNIEnv *env, jobject surface)
@@ -87,15 +150,18 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 
 	if(decoder->codec)
 	{
-#if __ANDROID_API__ >= 23
 		CHIAKI_LOGI(decoder->log, "Video decoder already initialized, swapping surface");
-		ANativeWindow *new_window = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
-		AMediaCodec_setOutputSurface(decoder->codec, new_window);
+		ANativeWindow *new_window = ANativeWindow_fromSurface(env, surface);
+		if(!new_window || AMediaCodec_setOutputSurface(decoder->codec, new_window) != AMEDIA_OK)
+		{
+			CHIAKI_LOGE(decoder->log, "Failed to swap the video surface");
+			if(new_window)
+				ANativeWindow_release(new_window);
+			goto beach;
+		}
 		ANativeWindow_release(decoder->window);
 		decoder->window = new_window;
-#else
-		CHIAKI_LOGE(decoder->log, "Video Decoder already initialized");
-#endif
+		apply_frame_rate(decoder);
 		goto beach;
 	}
 
@@ -104,33 +170,9 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 	const char *mime = chiaki_codec_is_h265(decoder->target_codec) ? "video/hevc" : "video/avc";
 	CHIAKI_LOGI(decoder->log, "Initializing decoder with mime %s", mime);
 
-	decoder->codec = AMediaCodec_createDecoderByType(mime);
-	if(!decoder->codec)
-	{
-		CHIAKI_LOGE(decoder->log, "Failed to create AMediaCodec for mime type %s", mime);
+	if(!open_codec(decoder, mime, true) && !open_codec(decoder, mime, false))
 		goto error_surface;
-	}
-
-	AMediaFormat *format = AMediaFormat_new();
-	AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, mime);
-	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, decoder->target_width);
-	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, decoder->target_height);
-
-	media_status_t r = AMediaCodec_configure(decoder->codec, format, decoder->window, NULL, 0);
-	if(r != AMEDIA_OK)
-	{
-		CHIAKI_LOGE(decoder->log, "AMediaCodec_configure() failed: %d", (int)r);
-		AMediaFormat_delete(format);
-		goto error_codec;
-	}
-
-	r = AMediaCodec_start(decoder->codec);
-	AMediaFormat_delete(format);
-	if(r != AMEDIA_OK)
-	{
-		CHIAKI_LOGE(decoder->log, "AMediaCodec_start() failed: %d", (int)r);
-		goto error_codec;
-	}
+	apply_frame_rate(decoder);
 
 	ChiakiErrorCode err = chiaki_thread_create(&decoder->output_thread, android_chiaki_video_decoder_output_thread_func, decoder);
 	if(err != CHIAKI_ERR_SUCCESS)
@@ -215,10 +257,12 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 	while(1)
 	{
 		AMediaCodecBufferInfo info;
-		ssize_t status = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, -1);
+		ssize_t status = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, OUTPUT_BUFFER_TIMEOUT_MS * 1000);
 		if(status >= 0)
 		{
 			AMediaCodec_releaseOutputBuffer(decoder->codec, (size_t)status, info.size != 0);
+			if(info.size != 0)
+				decoder->stats_frames++;
 			if(info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM)
 			{
 				CHIAKI_LOGI(decoder->log, "AMediaCodec reported EOS");
@@ -242,6 +286,16 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 				CHIAKI_LOGE(decoder->log, "Video decoder output error: %d", (int)status);
 				break;
 			}
+			if(status == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED)
+			{
+				// Records the colour standard, range and transfer the decoder detected.
+				AMediaFormat *format = AMediaCodec_getOutputFormat(decoder->codec);
+				if(format)
+				{
+					CHIAKI_LOGI(decoder->log, "Video output format: %s", AMediaFormat_toString(format));
+					AMediaFormat_delete(format);
+				}
+			}
 			// A permanent codec error returns immediately, every time: without a
 			// sleep this loop burns a core at 100% until the session ends.
 			usleep(1000);
@@ -255,4 +309,9 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 uint64_t android_chiaki_video_decoder_get_bytes(AndroidChiakiVideoDecoder *decoder)
 {
 	return decoder->stats_bytes;
+}
+
+uint64_t android_chiaki_video_decoder_get_frames(AndroidChiakiVideoDecoder *decoder)
+{
+	return decoder->stats_frames;
 }

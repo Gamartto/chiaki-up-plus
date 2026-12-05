@@ -9,6 +9,7 @@ import android.widget.Toast
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
@@ -45,12 +46,16 @@ class MainActivity : AppCompatActivity()
 	private var autoConnectAttempted = false
 	private var wakeSecondsLeft = 0
 	private var wakeRetryRunnable: Runnable? = null
+	private var autoConnectRunnable: Runnable? = null
+	private var discoveryWaitOver = false
 	private var hostsCache: List<DisplayHost> = listOf()
 
 	companion object
 	{
 		private const val AUTO_CONNECT_TIMEOUT_S = 60
 		private const val AUTO_CONNECT_POLL_S = 2
+		private const val AUTO_CONNECT_DISCOVERY_MS = 2000L
+		private const val STATE_AUTO_CONNECT_ATTEMPTED = "auto_connect_attempted"
 	}
 
 	// Extension for dp conversion
@@ -93,6 +98,10 @@ class MainActivity : AppCompatActivity()
 			insets
 		}
 
+		// Predictive back (targetSdk 36) no longer calls onBackPressed().
+		onBackPressedDispatcher.addCallback(this, closeFabCallback)
+		autoConnectAttempted = savedInstanceState?.getBoolean(STATE_AUTO_CONNECT_ATTEMPTED) ?: false
+
 		binding.floatingActionButton.setOnClickListener {
 			expandFloatingActionButton(!binding.floatingActionButton.isExpanded)
 		}
@@ -105,6 +114,9 @@ class MainActivity : AppCompatActivity()
 
 		binding.registerButton.setOnClickListener { showRegistration() }
 		binding.registerLabelButton.setOnClickListener { showRegistration() }
+
+		if(savedInstanceState == null)
+			deleteExportedSettings(this)
 
 		viewModel = ViewModelProvider(this, viewModelFactory { MainViewModel(getDatabase(this), Preferences(this)) })
 			.get(MainViewModel::class.java)
@@ -150,6 +162,7 @@ class MainActivity : AppCompatActivity()
 	private fun expandFloatingActionButton(expand: Boolean)
 	{
 		binding.floatingActionButton.isExpanded = expand
+		closeFabCallback.isEnabled = expand
 		binding.floatingActionButton.isActivated = binding.floatingActionButton.isExpanded
 	}
 
@@ -162,17 +175,25 @@ class MainActivity : AppCompatActivity()
 	override fun onStop()
 	{
 		super.onStop()
+		stopWakeWait()
+		// Leaving the list cancels a pending automatic connection.
+		autoConnectRunnable?.let {
+			handler.removeCallbacks(it)
+			autoConnectAttempted = true
+		}
+		autoConnectRunnable = null
 		viewModel.discoveryManager.pause()
 	}
 
-	override fun onBackPressed()
+	private val closeFabCallback = object: OnBackPressedCallback(false)
 	{
-		if(binding.floatingActionButton.isExpanded)
-		{
-			expandFloatingActionButton(false)
-			return
-		}
-		super.onBackPressed()
+		override fun handleOnBackPressed() = expandFloatingActionButton(false)
+	}
+
+	override fun onSaveInstanceState(outState: Bundle)
+	{
+		super.onSaveInstanceState(outState)
+		outState.putBoolean(STATE_AUTO_CONNECT_ATTEMPTED, autoConnectAttempted)
 	}
 
 	override fun onCreateOptionsMenu(menu: Menu): Boolean
@@ -276,10 +297,28 @@ class MainActivity : AppCompatActivity()
 	{
 		if(autoConnectAttempted)
 			return
+		// The saved consoles load before discovery answers. Connecting to a manual
+		// entry at once would skip waking a console that is in rest mode, so give
+		// discovery a moment first.
+		if(viewModel.discoveryActive.value == true && hosts.none { it is DiscoveredDisplayHost && it.isRegistered })
+		{
+			if(autoConnectRunnable == null)
+			{
+				autoConnectRunnable = Runnable {
+					discoveryWaitOver = true
+					maybeAutoConnect(hostsCache)
+				}.also { handler.postDelayed(it, AUTO_CONNECT_DISCOVERY_MS) }
+			}
+			if(!discoveryWaitOver)
+				return
+		}
 		val preferences = Preferences(this)
 		if(!preferences.autoConnectEnabled)
 			return
+		// A console added by hand and also discovered is one console, not two.
 		val registered = hosts.filter { it.isRegistered }
+			.sortedBy { if(it is DiscoveredDisplayHost) 0 else 1 }
+			.distinctBy { it.registeredHost?.id }
 		if(registered.isEmpty())
 			return
 		val target = if(registered.size == 1)
@@ -292,6 +331,9 @@ class MainActivity : AppCompatActivity()
 
 	private fun connectTo(host: DisplayHost)
 	{
+		// A manual choice wins over a pending automatic one.
+		autoConnectAttempted = true
+		stopWakeWait()
 		val registeredHost = host.registeredHost ?: return
 		val connectInfo = ConnectInfo(host.isPS5, host.host, registeredHost.rpRegistKey, registeredHost.rpKey, Preferences(this).videoProfile)
 		Intent(this, StreamActivity::class.java).let {
@@ -320,9 +362,10 @@ class MainActivity : AppCompatActivity()
 		{
 			override fun run()
 			{
-				val current = hostsCache.find { it.host == host.host }
-				val awake = current != null && (current !is DiscoveredDisplayHost ||
-						current.discoveredHost.state != DiscoveryHost.State.STANDBY)
+				// Only discovery knows the state: a manual entry always looks awake.
+				val current = hostsCache.filterIsInstance<DiscoveredDisplayHost>()
+					.find { it.host == host.host }
+				val awake = current != null && current.discoveredHost.state != DiscoveryHost.State.STANDBY
 				if(awake)
 				{
 					stopWakeWait()

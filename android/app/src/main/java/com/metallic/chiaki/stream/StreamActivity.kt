@@ -6,6 +6,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.app.AlertDialog
 import android.graphics.Matrix
+import android.net.wifi.WifiManager
 import android.os.*
 import android.text.Editable
 import android.text.TextWatcher
@@ -15,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -52,21 +54,26 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		private const val RP_IN_USE_MAX_RETRIES = 4
 		private const val RP_IN_USE_RETRY_MS = 2500L
 		private const val SESSION_RELEASE_GRACE_MS = 2500L
+		private const val VIDEO_WATCHDOG_MS = 8000L
 	}
 
 	private lateinit var viewModel: StreamViewModel
 	private lateinit var binding: ActivityStreamBinding
 
-	private val uiVisibilityHandler = Handler()
+	private val uiVisibilityHandler = Handler(Looper.getMainLooper())
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
-		super.onCreate(savedInstanceState)
+		// No saved state on purpose: restored fragments would attach inside
+		// super.onCreate(), before the view model they need exists. The layout
+		// creates them again, and the session lives in the view model.
+		super.onCreate(null)
+		supportFragmentManager.addFragmentOnAttachListener { _, fragment -> onControlsFragment(fragment) }
 
 		// The video profile is read here rather than trusted from the intent: a
 		// mid-session bitrate change saves the preference and recreates the
 		// activity, and this is what makes the new ceiling take effect.
-		val connectInfo = intent.getParcelableExtra<ConnectInfo>(EXTRA_CONNECT_INFO)?.copy(
+		val connectInfo = IntentCompat.getParcelableExtra(intent, EXTRA_CONNECT_INFO, ConnectInfo::class.java)?.copy(
 			videoProfile = Preferences(this).videoProfile
 		)
 		if(connectInfo == null)
@@ -121,6 +128,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			}
 		}
 		Preferences(this).registerListener(lossSimulationListener!!)
+		// The mode may have changed in Settings while this screen kept its ViewModel.
+		viewModel.session.setLossMode(Preferences(this).videoLossModeNative)
 
 		// A diagnostic session shows its own numbers: if the loss simulation is armed,
 		// the statistics come up without the L1 + R1 + Start combination, so the build
@@ -177,22 +186,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		})
 
 		val rumblePreferences = Preferences(this)
+		rumble = Rumble(this)
 		if(rumblePreferences.rumbleEnabled)
 		{
-			val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
-			// Strength is a percentage so 0 equals off and 150 exaggerates the
-			// motor, clamped to what the API accepts.
+			// Strength is a percentage so 0 equals off and 150 exaggerates the motor.
 			val strength = rumblePreferences.rumbleStrength
 			viewModel.session.rumbleState.observe(this, Observer {
-				val base = (it.left.toInt() + it.right.toInt()) / 2
-				val amplitude = min(255, base * strength / 100)
-				vibrator.cancel()
-				if(amplitude == 0)
-					return@Observer
-				if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-					vibrator.vibrate(VibrationEffect.createOneShot(1000, amplitude))
-				else
-					vibrator.vibrate(1000)
+				rumble.play(it.left.toInt() * strength / 100, it.right.toInt() * strength / 100)
 			})
 		}
 	}
@@ -201,6 +201,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	// counters, packet loss from the lib. All four values are cumulative, so the
 	// overlay shows the delta against the previous sample.
 	private var keyboardDialog: androidx.appcompat.app.AlertDialog? = null
+	private var keyboardEditText: EditText? = null
+	private var applyingRemoteText = false
+	private lateinit var rumble: Rumble
+	private var wifiLock: WifiManager.WifiLock? = null
+	private val watchdogHandler = Handler(Looper.getMainLooper())
+	private val videoWatchdog = Runnable { checkVideoArrived() }
 
 	// A reconnect right after dropping a session is refused with RP_IN_USE while
 	// the console finishes releasing it, so retry quietly before showing the dialog.
@@ -227,8 +233,19 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	// closes the console-side field; cancelling rejects it there too.
 	private fun showKeyboardDialog(initial: String)
 	{
-		if(keyboardDialog != null)
+		val open = keyboardEditText
+		if(keyboardDialog != null && open != null)
+		{
+			// The console changed the text while the dialog is up.
+			if(open.text.toString() != initial)
+			{
+				applyingRemoteText = true
+				open.setText(initial)
+				open.setSelection(open.text.length)
+				applyingRemoteText = false
+			}
 			return
+		}
 
 		val editText = EditText(this).apply {
 			setText(initial)
@@ -241,7 +258,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.setView(editText)
 			.setPositiveButton(android.R.string.ok) { _, _ -> viewModel.session.keyboardAccept() }
 			.setNegativeButton(android.R.string.cancel) { _, _ -> viewModel.session.keyboardReject() }
-			.setOnDismissListener { keyboardDialog = null }
+			// Back button or a tap outside: close the field on the console too.
+			.setOnCancelListener { viewModel.session.keyboardReject() }
+			.setOnDismissListener {
+				keyboardDialog = null
+				keyboardEditText = null
+			}
 			.create()
 
 		editText.addTextChangedListener(object : TextWatcher
@@ -250,11 +272,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { }
 			override fun afterTextChanged(s: Editable?)
 			{
-				viewModel.session.keyboardText(s?.toString() ?: "")
+				if(!applyingRemoteText)
+					viewModel.session.keyboardText(s?.toString() ?: "")
 			}
 		})
 
 		keyboardDialog = dlg
+		keyboardEditText = editText
 		dlg.show()
 	}
 
@@ -318,12 +342,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private val hiddenPsVisibilities = arrayOf("never", "always", "while_press")
 
-	private val hiddenPsVisibilityLabels = arrayOf("Never", "Always", "While held")
-
-	private val hiddenPsPositionLabels = arrayOf(
-		"Top left", "Top centre", "Top right",
-		"Bottom left", "Bottom centre", "Bottom right"
-	)
+	private val hiddenPsVisibilityLabels get() = resources.getStringArray(R.array.hidden_ps_visibility_entries)
+	private val hiddenPsPositionLabels get() = resources.getStringArray(R.array.hidden_ps_position_entries)
 
 	// Reachable from the overlay so the button can be moved or shown without
 	// leaving the session.
@@ -469,10 +489,10 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					// recreate, so that path reopened with the old bitrate and left
 					// the screen dead. The console still needs a moment to release
 					// the previous session, hence the grace delay.
-					viewModel.session.shutdown()
-					reconnectHandler.postDelayed({
-						viewModel.session.restartWithProfile(Preferences(this).videoProfile)
-					}, SESSION_RELEASE_GRACE_MS)
+					// The new profile is stored before waiting: if the screen is paused
+					// meanwhile, onResume reconnects with it.
+					viewModel.session.shutdownForProfile(preferences.videoProfile)
+					reconnectHandler.postDelayed({ viewModel.session.resume() }, SESSION_RELEASE_GRACE_MS)
 				}
 			}
 			.setNegativeButton(android.R.string.cancel, null)
@@ -496,7 +516,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	{
 		val lp = binding.statsText.layoutParams as? FrameLayout.LayoutParams ?: return
 		val margin = (6 * resources.displayMetrics.density).toInt()
-		val bottomClearance = (56 * resources.displayMetrics.density).toInt()
+		val bottomClearance = (112 * resources.displayMetrics.density).toInt()
 		if(viewModel.preferences.statsAtBottom)
 		{
 			lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -532,6 +552,10 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val lastRecoveryMs = if(stats.size > 7) stats[7] else 0L
 		val keyframes = if(stats.size > 8) stats[8] else 0L
 		val idrRecovered = if(stats.size > 9) stats[9] else 0L
+		val framesHeld = if(stats.size > 10) stats[10] else 0L
+		val refsMissing = if(stats.size > 12) stats[12] else 0L
+		val refsRecovered = if(stats.size > 13) stats[13] else 0L
+		val packetsLate = if(stats.size > 14) stats[14] else 0L
 
 		if(statsLastSample == 0L)
 		{
@@ -561,6 +585,10 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val detail = StringBuilder()
 		if(diagnostics && (idrRequests > 0 || fecFailures > 0 || frameGaps > 0))
 			detail.append(String.format(Locale.US, "\nIDR %d/%d · fec %d · gaps %d · kf %d", idrRecovered, idrRequests, fecFailures, frameGaps, keyframes))
+		if(diagnostics && framesHeld > 0)
+			detail.append(String.format(Locale.US, " · held %d", framesHeld))
+		if(diagnostics && (refsMissing > 0 || packetsLate > 0))
+			detail.append(String.format(Locale.US, "\nref lost %d · ref fixed %d · late %d", refsMissing, refsRecovered, packetsLate))
 		if(diagnostics && lastRecoveryMs > 0)
 			detail.append(String.format(Locale.US, " · last %d ms", lastRecoveryMs))
 		// The verdict, not just the numbers: if requests went out and none came back as a
@@ -581,9 +609,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private val controlsDisposable = CompositeDisposable()
 
-	override fun onAttachFragment(fragment: Fragment)
+	private fun onControlsFragment(fragment: Fragment)
 	{
-		super.onAttachFragment(fragment)
 		if(fragment is TouchControlsFragment)
 		{
 			fragment.controllerState
@@ -606,14 +633,27 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			startStatsPolling()
 		}
 		hideSystemUI()
+		acquireWifiLock()
 		viewModel.session.resume()
 	}
 
 	override fun onPause()
 	{
 		statsHandler.removeCallbacks(statsRunnable)
+		// A reconnect still waiting would reopen the session in the background.
+		reconnectHandler.removeCallbacksAndMessages(null)
+		watchdogHandler.removeCallbacks(videoWatchdog)
 		super.onPause()
+		viewModel.input.reset()
+		rumble.stop()
 		viewModel.session.pause()
+		releaseWifiLock()
+		// These belong to the session that was just dropped; the next one asks again.
+		if(dialogContents == StreamQuitDialog || dialogContents == PinRequestDialog)
+		{
+			dialog?.dismiss()
+			dialog = null
+		}
 	}
 
 	override fun onDestroy()
@@ -621,6 +661,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		lossSimulationListener?.let { Preferences(this).unregisterListener(it) }
 		lossSimulationListener = null
 		reconnectHandler.removeCallbacksAndMessages(null)
+		uiVisibilityHandler.removeCallbacksAndMessages(null)
+		// Without its listeners, so dismissing does not act on a dying screen.
+		dialog?.setOnDismissListener(null)
+		dialog?.dismiss()
+		keyboardDialog?.setOnDismissListener(null)
+		keyboardDialog?.dismiss()
 		super.onDestroy()
 		controlsDisposable.dispose()
 	}
@@ -683,6 +729,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			})
 	}
 
+	override fun onAttachedToWindow()
+	{
+		super.onAttachedToWindow()
+		// Deliver stick movements as they arrive instead of batching them per frame.
+		window.decorView.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK)
+	}
+
 	override fun onWindowFocusChanged(hasFocus: Boolean)
 	{
 		super.onWindowFocusChanged(hasFocus)
@@ -720,6 +773,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		{
 			is StreamStateQuit ->
 			{
+				rumble.stop()
+				watchdogHandler.removeCallbacks(videoWatchdog)
 				if(dialogContents != StreamQuitDialog)
 				{
 					if(state.reason.isRemotePlayInUse && rpInUseRetries < RP_IN_USE_MAX_RETRIES)
@@ -812,10 +867,54 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 				}
 			}
 
-			StreamStateConnected -> rpInUseRetries = 0
+			StreamStateConnected ->
+			{
+				rpInUseRetries = 0
+				watchdogHandler.removeCallbacks(videoWatchdog)
+				watchdogHandler.postDelayed(videoWatchdog, VIDEO_WATCHDOG_MS)
+			}
 
 			else -> {}
 		}
+	}
+
+	// Keeps the Wi-Fi radio out of power saving while streaming.
+	private fun acquireWifiLock()
+	{
+		if(wifiLock != null)
+			return
+		val wifi = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager ?: return
+		wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "chiaki:stream").also {
+			it.setReferenceCounted(false)
+			it.acquire()
+		}
+	}
+
+	private fun releaseWifiLock()
+	{
+		wifiLock?.release()
+		wifiLock = null
+	}
+
+	// Connected but nothing on screen: say so instead of leaving it black.
+	private fun checkVideoArrived()
+	{
+		if(viewModel.session.state.value != StreamStateConnected || dialog != null)
+			return
+		val stats = viewModel.session.stats() ?: return
+		if(stats.size <= 11 || stats[11] > 0L)
+			return
+		val dlg = MaterialAlertDialogBuilder(this)
+			.setMessage(R.string.alert_message_no_video)
+			.setPositiveButton(R.string.action_reconnect) { _, _ ->
+				dialog = null
+				reconnect()
+			}
+			.setNegativeButton(R.string.action_keep_waiting) { _, _ -> dialog = null }
+			.setOnCancelListener { dialog = null }
+			.create()
+		dialog = dlg
+		dlg.show()
 	}
 
 	private fun adjustTextureViewAspect(textureView: TextureView)

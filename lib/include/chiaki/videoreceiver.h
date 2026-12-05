@@ -8,12 +8,22 @@
 #include "video.h"
 #include "takion.h"
 #include "frameprocessor.h"
+#include "lossrecovery.h"
+#include "bitstream.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #define CHIAKI_VIDEO_PROFILES_MAX 8
+
+/** What the receiver tells the console. Replaceable so that it can be tested alone. */
+typedef struct chiaki_video_receiver_console_t
+{
+	void (*report_corrupt)(void *user, ChiakiSeqNum16 start, ChiakiSeqNum16 end);
+	ChiakiErrorCode (*request_keyframe)(void *user);
+	void *user;
+} ChiakiVideoReceiverConsole;
 
 typedef struct chiaki_video_receiver_t
 {
@@ -31,10 +41,17 @@ typedef struct chiaki_video_receiver_t
 	ChiakiFrameProcessor frame_processor;
 	ChiakiPacketStats *packet_stats;
 
-	// Set when a keyframe has been requested and the picture has not recovered
-	// yet, so a burst of failed frames does not turn into a burst of requests.
-	bool waiting_for_idr;
+	// What to do about a damaged picture, written by the UI thread.
+	ChiakiLossMode loss_mode;
+	ChiakiLossRecovery recovery;
+	bool waiting_for_idr; // a request is out and no keyframe has arrived yet
 	uint64_t idr_request_last_ms;
+
+	ChiakiVideoReceiverConsole console;
+
+	// Which frames the decoder has whole, to tell whether a delta frame can be trusted.
+	ChiakiBitstream bitstream;
+	ChiakiReferenceFrames references;
 
 	// Counters for the on-screen diagnostics: what broke, how often it was asked to
 	// repair, and how long the repair took the last time it worked.
@@ -44,6 +61,10 @@ typedef struct chiaki_video_receiver_t
 	unsigned int last_recovery_ms;
 	unsigned int keyframes_seen;
 	unsigned int idr_recovered;
+	unsigned int frames_held;
+	unsigned int refs_missing; // delta frames built on one that never arrived
+	unsigned int refs_recovered; // damaged stretches the console fixed without a keyframe
+	unsigned int packets_late; // arrived after a newer frame had started
 } ChiakiVideoReceiver;
 
 typedef struct chiaki_video_receiver_debug_t
@@ -55,6 +76,10 @@ typedef struct chiaki_video_receiver_debug_t
 	unsigned int keyframes_seen;
 	unsigned int idr_recovered;
 	bool waiting_for_idr;
+	unsigned int frames_held;
+	unsigned int refs_missing;
+	unsigned int refs_recovered;
+	unsigned int packets_late;
 } ChiakiVideoReceiverDebug;
 
 /**
@@ -83,6 +108,8 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
  * waiting for the Wi-Fi to misbehave.
  */
 CHIAKI_EXPORT void chiaki_video_receiver_set_artificial_loss(ChiakiVideoReceiver *video_receiver, unsigned int every_n);
+
+CHIAKI_EXPORT void chiaki_video_receiver_set_loss_mode(ChiakiVideoReceiver *video_receiver, ChiakiLossMode mode);
 
 static inline ChiakiVideoReceiver *chiaki_video_receiver_new(struct chiaki_session_t *session, ChiakiPacketStats *packet_stats)
 {

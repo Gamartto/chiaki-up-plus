@@ -9,10 +9,12 @@ import android.text.method.ScrollingMovementMethod
 import android.view.View
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.gameblabla.chiaki.R
+import com.gameblabla.chiaki.common.ext.padForSystemBars
 import com.gameblabla.chiaki.common.MacAddress
 import com.gameblabla.chiaki.common.ext.viewModelFactory
 import com.gameblabla.chiaki.common.getDatabase
@@ -38,6 +40,7 @@ class RegistExecuteActivity: AppCompatActivity()
 		super.onCreate(savedInstanceState)
 		binding = ActivityRegistExecuteBinding.inflate(layoutInflater)
 		setContentView(binding.root)
+		binding.root.padForSystemBars()
 
 		viewModel = ViewModelProvider(this, viewModelFactory { RegistExecuteViewModel(getDatabase(this)) })
 			.get(RegistExecuteViewModel::class.java)
@@ -90,7 +93,7 @@ class RegistExecuteActivity: AppCompatActivity()
 			}
 		}
 
-		val registInfo = intent.getParcelableExtra<RegistInfo>(EXTRA_REGIST_INFO)
+		val registInfo = IntentCompat.getParcelableExtra(intent, EXTRA_REGIST_INFO, RegistInfo::class.java)
 		if(registInfo == null)
 		{
 			finish()
@@ -106,7 +109,9 @@ class RegistExecuteActivity: AppCompatActivity()
 	override fun onStop()
 	{
 		super.onStop()
-		viewModel.stop()
+		// A rotation or theme change is not the user leaving the screen.
+		if(!isChangingConfigurations)
+			viewModel.stop()
 	}
 
 	private var dialog: AlertDialog? = null

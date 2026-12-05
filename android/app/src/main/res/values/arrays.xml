@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="video_loss_mode_entries">
+        <item>@string/video_loss_mode_show</item>
+        <item>@string/video_loss_mode_repair</item>
+        <item>@string/video_loss_mode_freeze</item>
+    </string-array>
+    <string-array name="video_loss_mode_values" translatable="false">
+        <item>show</item>
+        <item>repair</item>
+        <item>freeze</item>
+    </string-array>
     <string-array name="touchpad_overlay_entries">
         <item>Always</item>
         <item>Only while touched</item>

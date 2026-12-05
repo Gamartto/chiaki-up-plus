@@ -4,6 +4,7 @@ package com.gameblabla.chiaki.common
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
@@ -23,7 +24,6 @@ import io.reactivex.rxkotlin.Singles
 import io.reactivex.rxkotlin.addTo
 import io.reactivex.schedulers.Schedulers
 import okio.Buffer
-import okio.Okio
 import okio.buffer
 import okio.source
 import java.io.File
@@ -127,10 +127,18 @@ fun exportAllSettings(db: AppDatabase) = SerializedSettings.fromDatabase(db)
 		buffer.readUtf8()
 	}
 
+private const val EXPORT_DIR = "export_settings"
+
+/** The export holds the console keys in clear text, so it does not stay in the cache. */
+fun deleteExportedSettings(context: Context)
+{
+	File(context.cacheDir, EXPORT_DIR).deleteRecursively()
+}
+
 fun exportAndShareAllSettings(activity: Activity): Disposable
 {
 	val db = getDatabase(activity)
-	val dir = File(activity.cacheDir, "export_settings")
+	val dir = File(activity.cacheDir, EXPORT_DIR)
 	dir.mkdirs()
 	val file = File(dir, "chiaki-settings.json")
 	return exportAllSettings(db)
@@ -139,7 +147,7 @@ fun exportAndShareAllSettings(activity: Activity): Disposable
 			file
 		}
 		.observeOn(AndroidSchedulers.mainThread())
-		.subscribe { _ ->
+		.subscribe({ _ ->
 			val uri = FileProvider.getUriForFile(activity, fileProviderAuthority(activity), file)
 			Intent(Intent.ACTION_SEND).also {
 				it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -148,7 +156,12 @@ fun exportAndShareAllSettings(activity: Activity): Disposable
 				it.clipData = ClipData.newRawUri("", uri)
 				activity.startActivity(Intent.createChooser(it, activity.getString(R.string.action_share_log)))
 			}
-		}
+		}, { error ->
+			MaterialAlertDialogBuilder(activity)
+				.setMessage(activity.getString(R.string.alert_message_export_failed, error.message ?: ""))
+				.setPositiveButton(android.R.string.ok) { _, _ -> }
+				.show()
+		})
 }
 
 fun importSettingsFromUri(activity: Activity, uri: Uri, disposable: CompositeDisposable)
@@ -218,7 +231,7 @@ fun importSettingsFromUri(activity: Activity, uri: Uri, disposable: CompositeDis
 					.importCompletable(settings)
 					.subscribeOn(Schedulers.io())
 					.observeOn(AndroidSchedulers.mainThread())
-					.subscribe()
+					.subscribe({}, { error -> loadFail(error.message ?: "") })
 					.addTo(disposable)
 			}
 			.create()
@@ -232,6 +245,18 @@ fun importSettingsFromUri(activity: Activity, uri: Uri, disposable: CompositeDis
 	catch(e: JsonDataException)
 	{
 		e.printStackTrace()
+		loadFail(e.message ?: "")
+	}
+	catch(e: IllegalArgumentException) // bad Base64 or MAC
+	{
+		loadFail(e.message ?: "")
+	}
+	catch(e: IllegalStateException) // JSON of an unexpected shape
+	{
+		loadFail(e.message ?: "")
+	}
+	catch(e: SecurityException)
+	{
 		loadFail(e.message ?: "")
 	}
 }
@@ -250,24 +275,36 @@ abstract class ImportDao
 	@Query("SELECT id, server_mac AS mac FROM registered_host WHERE server_mac IN (:macs)")
 	abstract fun registeredHostsByMac(macs: List<MacAddress>): List<IdWithMac>
 
+	@Update
+	abstract fun updateRegisteredHosts(hosts: List<RegisteredHost>)
+
+	@Query("SELECT host FROM manual_host")
+	abstract fun manualHostAddresses(): List<String>
+
+	// Importing the same file twice must not duplicate consoles: a known MAC is
+	// updated in place (manual hosts keep pointing at it) and a known address skipped.
 	@Transaction
-	fun import(settings: SerializedSettings)
+	open fun importAll(settings: SerializedSettings)
 	{
-		insertRegisteredHosts(
-			settings.registeredHosts.map {
-				RegisteredHost(
-					target = it.target,
-					apSsid = it.apSsid,
-					apBssid = it.apBssid,
-					apKey = it.apKey,
-					apName = it.apName,
-					serverMac = it.serverMac,
-					serverNickname = it.serverNickname,
-					rpRegistKey = it.rpRegistKey,
-					rpKeyType = it.rpKeyType,
-					rpKey = it.rpKey
-				)
-		})
+		val imported = settings.registeredHosts.distinctBy { it.serverMac.value }
+		val known = if(imported.isEmpty()) listOf() else registeredHostsByMac(imported.map { it.serverMac })
+		val hosts = imported.map {
+			RegisteredHost(
+				id = known.firstOrNull { k -> k.mac.value == it.serverMac.value }?.id ?: 0,
+				target = it.target,
+				apSsid = it.apSsid,
+				apBssid = it.apBssid,
+				apKey = it.apKey,
+				apName = it.apName,
+				serverMac = it.serverMac,
+				serverNickname = it.serverNickname,
+				rpRegistKey = it.rpRegistKey,
+				rpKeyType = it.rpKeyType,
+				rpKey = it.rpKey
+			)
+		}
+		updateRegisteredHosts(hosts.filter { it.id != 0L })
+		insertRegisteredHosts(hosts.filter { it.id == 0L })
 
 		val macs = settings.manualHosts.mapNotNull { it.serverMac }
 		val idMacs =
@@ -276,14 +313,18 @@ abstract class ImportDao
 			else
 				listOf()
 
+		val addresses = manualHostAddresses().toSet()
 		insertManualHosts(
-			settings.manualHosts.map {
-				ManualHost(
-					host = it.host,
-					registeredHost = idMacs.firstOrNull { regHost -> regHost.mac == it.serverMac }?.id
-				)
-		})
+			settings.manualHosts
+				.distinctBy { it.host }
+				.filter { it.host !in addresses }
+				.map {
+					ManualHost(
+						host = it.host,
+						registeredHost = idMacs.firstOrNull { regHost -> regHost.mac.value == it.serverMac?.value }?.id
+					)
+				})
 	}
 }
 
-private fun ImportDao.importCompletable(settings: SerializedSettings) = Completable.fromCallable { import(settings) }
+private fun ImportDao.importCompletable(settings: SerializedSettings) = Completable.fromCallable { importAll(settings) }

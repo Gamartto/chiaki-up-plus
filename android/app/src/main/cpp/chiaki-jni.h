@@ -3,6 +3,8 @@
 #ifndef CHIAKI_JNI_H
 #define CHIAKI_JNI_H
 
+#include <stdbool.h>
+
 #define JNI_VERSION JNI_VERSION_1_6
 
 #define BASE_PACKAGE "com/gameblabla/chiaki/lib"
@@ -10,7 +12,10 @@
 
 #define E (*env)
 
-JNIEnv *attach_thread_jni();
+// Callbacks arrive on native threads but some also fire on the Java thread that
+// made the call; only a thread attached here may be detached again.
+JNIEnv *attach_thread_jni(bool *attached);
+void detach_thread_jni(bool attached);
 jobject jnistr_from_ascii(JNIEnv *env, const char *str);
 
 extern JavaVM *global_vm;

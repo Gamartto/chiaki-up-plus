@@ -9,9 +9,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.*
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.gameblabla.chiaki.R
 import com.gameblabla.chiaki.common.Preferences
 import com.gameblabla.chiaki.common.exportAndShareAllSettings
@@ -20,9 +22,6 @@ import com.gameblabla.chiaki.common.getDatabase
 import com.gameblabla.chiaki.common.importSettingsFromUri
 import io.reactivex.disposables.CompositeDisposable
 import io.reactivex.rxkotlin.addTo
-import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 
 
 class DataStore(val preferences: Preferences): PreferenceDataStore()
@@ -62,6 +61,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.bitrateKey to Binding({ preferences.bitrate?.let { (it / 1000).toString() } ?: "" }, { v: String ->
 			preferences.bitrate = v.toIntOrNull()?.let { it * 1000 }
 		}),
+		preferences.videoLossModeKey to Binding({ preferences.videoLossMode }, { v: String -> preferences.videoLossMode = v }),
 		preferences.touchpadOverlayKey to Binding({ preferences.touchpadOverlay }, { v: String -> preferences.touchpadOverlay = v }),
 		preferences.hiddenPsPositionKey to Binding({ preferences.hiddenPsPosition }, { v: String -> preferences.hiddenPsPosition = v }),
 		preferences.hiddenPsVisibilityKey to Binding({ preferences.hiddenPsVisibility }, { v: String -> preferences.hiddenPsVisibility = v })
@@ -88,9 +88,11 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 
 class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 {
-	companion object
-	{
-		private const val PICK_SETTINGS_JSON_REQUEST = 1
+	private val pickSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+		val activity = activity ?: return@registerForActivityResult
+		val uri = result.data?.data
+		if(result.resultCode == Activity.RESULT_OK && uri != null)
+			importSettingsFromUri(activity, uri, disposable)
 	}
 
 	private var disposable = CompositeDisposable()
@@ -143,26 +145,11 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 			registeredHostsPreference?.summary = getString(R.string.preferences_registered_hosts_summary, it)
 		})
 
+		preferenceScreen.findPreference<Preference>("quality_preset")?.setOnPreferenceClickListener { showQualityPresets(preferences); true }
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_export_settings_key))?.setOnPreferenceClickListener { exportSettings(); true }
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_import_settings_key))?.setOnPreferenceClickListener { importSettings(); true }
 	}
 		
-	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-		super.onViewCreated(view, savedInstanceState)
-
-		// EDGE-TO-EDGE: make bottom preferences reachable
-		ViewCompat.setOnApplyWindowInsetsListener(listView) { v, insets ->
-			val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-			v.setPadding(
-				v.paddingLeft,
-				v.paddingTop,
-				v.paddingRight,
-				systemBars.bottom // pushes content above nav bar
-			)
-			insets
-		}
-	}
-
 	override fun onDestroy()
 	{
 		super.onDestroy()
@@ -171,11 +158,31 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 
 	override fun getTitle(resources: Resources): String = resources.getString(R.string.title_settings)
 
+	private fun showQualityPresets(preferences: Preferences)
+	{
+		val activity = activity ?: return
+		val presets = Preferences.QualityPreset.values()
+		MaterialAlertDialogBuilder(activity)
+			.setTitle(R.string.preferences_quality_preset_title)
+			.setItems(presets.map { getString(it.title) }.toTypedArray()) { _, which ->
+				preferences.apply(presets[which])
+				// The rows read the store when they are built.
+				activity.recreate()
+			}
+			.show()
+	}
+
 	private fun exportSettings()
 	{
 		val activity = activity ?: return
-		exportDisposable.clear()
-		exportAndShareAllSettings(activity).addTo(exportDisposable)
+		MaterialAlertDialogBuilder(activity)
+			.setMessage(R.string.alert_message_export_warning)
+			.setPositiveButton(R.string.action_export_settings) { _, _ ->
+				exportDisposable.clear()
+				exportAndShareAllSettings(activity).addTo(exportDisposable)
+			}
+			.setNegativeButton(R.string.action_import_cancel, null)
+			.show()
 	}
 
 	private fun importSettings()
@@ -184,17 +191,6 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 			addCategory(Intent.CATEGORY_OPENABLE)
 			type = "application/json"
 		}
-		startActivityForResult(intent, PICK_SETTINGS_JSON_REQUEST)
-	}
-
-	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?)
-	{
-		if(requestCode == PICK_SETTINGS_JSON_REQUEST && resultCode == Activity.RESULT_OK)
-		{
-			val activity = activity ?: return
-			data?.data?.also {
-				importSettingsFromUri(activity, it, disposable)
-			}
-		}
+		pickSettings.launch(intent)
 	}
 }

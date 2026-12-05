@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
 #include <chiaki/feedbacksender.h>
+#include <chiaki/time.h>
 
 #define FEEDBACK_STATE_TIMEOUT_MIN_MS 8 // minimum time to wait between sending 2 packets
 #define FEEDBACK_STATE_TIMEOUT_MAX_MS 200 // maximum time to wait between sending 2 packets
@@ -250,6 +251,8 @@ static void *feedback_sender_thread_func(void *user)
 		return NULL;
 
 	uint64_t next_timeout = FEEDBACK_STATE_TIMEOUT_MAX_MS;
+	uint64_t state_sent_ms = 0;
+	bool state_pending = false; // changed, but too soon after the last packet
 	while(true)
 	{
 		err = chiaki_cond_timedwait_pred(&feedback_sender->state_cond, &feedback_sender->state_mutex, next_timeout, state_cond_check, feedback_sender);
@@ -264,18 +267,33 @@ static void *feedback_sender_thread_func(void *user)
 
 		if(feedback_sender->controller_state_changed)
 		{
-			// TODO: FEEDBACK_STATE_TIMEOUT_MIN_MS
 			feedback_sender->controller_state_changed = false;
 
 			// don't need to send feedback state if nothing relevant changed
-			if(controller_state_equals_for_feedback_state(&feedback_sender->controller_state, &feedback_sender->controller_state_prev))
-				send_feedback_state = false;
+			send_feedback_state = state_pending
+					|| !controller_state_equals_for_feedback_state(&feedback_sender->controller_state, &feedback_sender->controller_state_prev);
 
+			// Buttons and touches are never delayed.
 			send_feedback_history = !controller_state_equals_for_feedback_history(&feedback_sender->controller_state, &feedback_sender->controller_state_prev);
 		} // else: timeout
 
+		uint64_t now = chiaki_time_now_monotonic_ms();
+		next_timeout = FEEDBACK_STATE_TIMEOUT_MAX_MS;
 		if(send_feedback_state)
-			feedback_sender_send_state(feedback_sender);
+		{
+			// Motion sensors alone report hundreds of changes per second.
+			if(now - state_sent_ms < FEEDBACK_STATE_TIMEOUT_MIN_MS)
+			{
+				state_pending = true;
+				next_timeout = FEEDBACK_STATE_TIMEOUT_MIN_MS - (now - state_sent_ms);
+			}
+			else
+			{
+				feedback_sender_send_state(feedback_sender);
+				state_sent_ms = now;
+				state_pending = false;
+			}
+		}
 
 		if(send_feedback_history)
 			feedback_sender_send_history(feedback_sender);

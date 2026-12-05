@@ -195,7 +195,33 @@ static MunitResult test_takion_format_congestion(const MunitParameter params[], 
 	return MUNIT_OK;
 }
 
+static MunitResult test_av_packet_parse_truncated(const MunitParameter params[], void *user)
+{
+	ChiakiKeyState key_state;
+	chiaki_key_state_init(&key_state);
+	// Every length, with and without the optional fields: never a payload size that wrapped.
+	for(unsigned flags=0; flags<2; flags++)
+	{
+		for(unsigned type=2; type<4; type++) // video, audio
+		{
+			for(size_t size=1; size<48; size++)
+			{
+				uint8_t *buf = munit_calloc(1, size);
+				buf[0] = (uint8_t)(type | (flags << 4));
+				ChiakiTakionAVPacket packet;
+				if(chiaki_takion_v12_av_packet_parse(&packet, &key_state, buf, size) == CHIAKI_ERR_SUCCESS)
+					munit_assert_size(packet.data_size, <, size);
+				if(chiaki_takion_v9_av_packet_parse(&packet, &key_state, buf, size) == CHIAKI_ERR_SUCCESS)
+					munit_assert_size(packet.data_size, <, size);
+				free(buf);
+			}
+		}
+	}
+	return MUNIT_OK;
+}
+
 MunitTest tests_takion[] = {
+	{ "/av_packet_parse_truncated", test_av_packet_parse_truncated, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
 	{
 		"/av_packet_parse",
 		test_av_packet_parse,

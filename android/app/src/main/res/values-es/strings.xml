@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_settings">Ajustes</string>
+    <string name="alert_message_standby_wakeup">La consola está en modo de reposo. ¿Quieres enviar un paquete Wakeup en lugar de intentar conectar de inmediato?</string>
+    <string name="alert_message_session_quit">La sesión terminó: %s</string>
+    <string name="alert_message_session_create_error">No se pudo crear la sesión: %s</string>
+    <string name="alert_message_login_pin_request">PIN de inicio de sesión:</string>
+    <string name="alert_message_login_pin_request_incorrect">¡El PIN es incorrecto!\nPIN de inicio de sesión:</string>
+    <string name="action_reconnect">Reconectar</string>
+    <string name="action_wakeup">Despertar</string>
+    <string name="action_connect_immediately">Conectar</string>
+    <string name="action_connect_cancel_connect">Cancelar</string>
+    <string name="action_quit_session">Salir</string>
+    <string name="action_login_pin_connect">Conectar</string>
+    <string name="action_settings">Ajustes</string>
+    <string name="action_discover">Descubrir consolas automáticamente</string>
+    <string name="display_host_host">Dirección: %s</string>
+    <string name="display_host_id_registered">ID: %s (registrada)</string>
+    <string name="action_register">Registrar consola</string>
+    <string name="action_add_manual">Agregar consola manualmente</string>
+    <string name="regist_pin_instructions_ps4_before">En la PS4, ve a</string>
+    <string name="regist_pin_instructions_ps4_navigation">Ajustes →\nAjustes de conexión de Remote Play →\nAñadir dispositivo</string>
+    <string name="regist_pin_instructions_ps5_before">En la PS5, ve a</string>
+    <string name="regist_pin_instructions_ps5_navigation">Ajustes →\nSistema → Remote Play →\nVincular dispositivo</string>
+    <string name="regist_pin_instructions_after">para obtener el PIN</string>
+    <string name="title_regist">Registrar consola</string>
+    <string name="regist_psn_account_id_help">Para obtener tu Account ID, consulta</string>
+    <string name="hint_regist_psn_online_id">PSN Online ID (usuario, distingue mayúsculas)</string>
+    <string name="hint_regist_psn_account_id">PSN Account ID (8 bytes, base64)</string>
+    <string name="action_regist">Registrar</string>
+    <string name="entered_host_invalid">Ingresa un nombre de host válido</string>
+    <string name="regist_psn_online_id_invalid">Ingresa un PSN ID válido</string>
+    <string name="regist_psn_account_id_invalid">Ingresa un Account ID válido de 8 bytes en Base64</string>
+    <string name="regist_pin_invalid">Ingresa un PIN válido de %d dígitos</string>
+    <string name="action_share_log">Compartir log</string>
+    <string name="action_export_settings">Exportar ajustes</string>
+    <string name="regist_info_success">Registro exitoso.</string>
+    <string name="regist_info_failed">El registro falló.</string>
+    <string name="alert_regist_duplicate">La consola con MAC %s ya está registrada. ¿Sobrescribir el registro anterior?</string>
+    <string name="action_regist_overwrite">Sobrescribir</string>
+    <string name="action_regist_discard">Cancelar</string>
+    <string name="action_import_import">Importar</string>
+    <string name="action_import_cancel">Cancelar</string>
+    <string name="alert_title_import">Importar</string>
+    <string name="alert_message_import">Hosts registrados: %1$s\n\nHosts manuales: %2$s</string>
+    <string name="alert_message_import_failed">No se pudieron importar los ajustes:\n%s</string>
+    <string name="action_import_failed_ack">Cerrar</string>
+    <string name="title_edit_manual">Consola manual</string>
+    <string name="action_add_manual_save">Guardar</string>
+    <string name="hint_add_manual_regist_host">Consola registrada</string>
+    <string name="add_manual_regist_on_connect">Registrar en la primera conexión</string>
+    <string name="preferences_category_title_general">General</string>
+    <string name="preferences_category_title_video">Video y red</string>
+    <string name="preferences_category_title_controls">Controles</string>
+    <string name="preferences_category_title_touch">Elementos en pantalla</string>
+    <string name="preferences_category_title_export">Exportar</string>
+    <string name="preferences_registered_hosts_title">Consolas registradas</string>
+    <string name="preferences_logs_title">Logs de sesión</string>
+    <string name="preferences_logs_summary">Logs de sesiones anteriores para depuración</string>
+    <string name="preferences_export_settings_title">Exportar ajustes</string>
+    <string name="preferences_export_settings_summary">Atención: el archivo contiene tus claves de Remote Play. No lo compartas.</string>
+    <string name="preferences_import_settings_title">Importar ajustes</string>
+    <string name="preferences_import_settings_summary">Importar ajustes desde JSON</string>
+    <string name="preferences_registered_hosts_summary">Registradas: %d</string>
+    <string name="preferences_resolution_title">Resolución</string>
+    <string name="preferences_log_verbose_title">Verbose logging</string>
+    <string name="preferences_log_verbose_summary">Atención: genera muchísimos logs. No lo actives para uso normal.</string>
+    <string name="preferences_bitrate_auto_summary">Automático (%1$d Mbps)</string>
+    <string name="stream_bitrate_dialog_title">Bitrate del stream</string>
+    <string name="stream_bitrate_dialog_hint">Se aplica al reconectar. Un bitrate alto mejora la imagen, pero exige una mejor red. 0 deja que la app elija según la resolución.</string>
+    <string name="stream_bitrate_reconnecting">Reconectando a %1$d Mbps…</string>
+    <string name="preferences_codec_title_h265">H265 (solo PS5)</string>
+    <string name="preferences_codec_title_h265_hdr">H265 HDR (solo PS5, experimental)</string>
+    <string name="preferences_swap_cross_moon_title">Intercambiar Cruz/Círculo y Cuadrado/Triángulo</string>
+    <string name="preferences_swap_cross_moon_summary">Actívalo si los botones frontales quedan mal asignados</string>
+    <string name="preferences_ps_combo_title">Atajos del control</string>
+    <string name="preferences_ps_combo_summary">Start + Select presiona el botón PS. L1 + R1 + Start muestra las estadísticas.</string>
+    <string name="preferences_diagnostics_title">Diagnóstico</string>
+    <string name="preferences_diagnostics_enabled_title">Activar diagnóstico</string>
+    <string name="preferences_diagnostics_enabled_summary">Interruptor general de las herramientas de diagnóstico.</string>
+    <string name="preferences_artificial_loss_title">Simular pérdida de paquetes</string>
+    <string name="preferences_artificial_loss_summary">Descarta uno de cada N paquetes de video para reproducir errores de red. 0 lo desactiva.</string>
+    <string name="preferences_hidden_ps_enabled_title">Botón PS oculto</string>
+    <string name="preferences_hidden_ps_enabled_summary">Botón PS invisible en el borde de la pantalla. Mantenlo presionado 0,6 s.</string>
+    <string name="preferences_hidden_ps_position_title">Posición del botón PS oculto</string>
+    <string name="preferences_hidden_ps_position_summary">Las esquinas usan un cuarto de círculo; los bordes, medio círculo.</string>
+    <string name="stream_ps_dialog_title">Botón PS oculto</string>
+    <string name="stream_ps_enabled">Activado</string>
+    <string name="stream_ps_position">Posición</string>
+    <string name="preferences_hidden_ps_visibility_title">Visibilidad del botón PS oculto</string>
+    <string name="preferences_hidden_ps_visibility_summary">Nunca, siempre o solo mientras lo presionas.</string>
+    <string name="stream_ps_visibility">Visibilidad</string>
+    <string name="preferences_hidden_ps_size_title">Tamaño del botón PS oculto</string>
+    <string name="preferences_hidden_ps_size_summary">Radio del área invisible, en dp.</string>
+    <string name="preferences_auto_connect_enabled_title">Conexión automática</string>
+    <string name="preferences_auto_connect_enabled_summary">Al abrir la app, despierta la consola si hace falta y conecta directamente.</string>
+    <string name="autoconnect_enabled">Conexión automática activada</string>
+    <string name="autoconnect_waking">Despertando la consola… %1$d s</string>
+    <string name="autoconnect_failed">La consola no respondió. Revisa que esté en reposo con el encendido por red activado.</string>
+    <string name="action_autoconnect_host">Usar para conexión automática</string>
+    <string name="autoconnect_host_set">%1$s se usará para la conexión automática</string>
+    <string name="preferences_touchpad_overlay_title">Indicador del touchpad</string>
+    <string name="preferences_touchpad_overlay_summary">Cuándo dibujar el área del touchpad en pantalla.</string>
+    <string name="preferences_touchpad_zone_tint_title">Color por zona del touchpad</string>
+    <string name="preferences_touchpad_zone_tint_summary">Colorea el pad según la posición del dedo. Es solo una ayuda visual.</string>
+    <string name="preferences_video_loss_mode_title">Cuando se pierden paquetes de video</string>
+    <string name="video_loss_mode_show">Mostrar frames dañados (comportamiento anterior)</string>
+    <string name="video_loss_mode_repair">Mostrar y pedir reparación</string>
+    <string name="video_loss_mode_freeze">Congelar el último frame bueno y pedir reparación</string>
+    <string name="stream_stats_label">Stats</string>
+    <string name="stream_keyboard_title">Campo de texto de la consola</string>
+    <string name="stream_keyboard_hint">Escribe aquí</string>
+    <string name="preferences_stats_at_bottom_title">Estadísticas abajo</string>
+    <string name="preferences_stats_at_bottom_summary">Muestra las estadísticas en la parte inferior.</string>
+    <string name="preferences_rumble_enabled_title">Vibración</string>
+    <string name="preferences_rumble_enabled_summary">Vibra el control, o el dispositivo si el control no tiene motor</string>
+    <string name="preferences_rumble_strength_title">Intensidad de la vibración</string>
+    <string name="preferences_rumble_strength_summary">0% la desactiva; 150% la exagera.</string>
+    <string name="preferences_motion_enabled_title">Movimiento</string>
+    <string name="preferences_motion_enabled_summary">Usa los sensores del dispositivo como movimiento del control</string>
+    <string name="preferences_button_haptic_enabled_title">Respuesta háptica táctil</string>
+    <string name="preferences_button_haptic_enabled_summary">Vibración corta al tocar los botones en pantalla</string>
+    <string name="alert_message_delete_registered_host">¿Eliminar la consola registrada %1$s con ID %2$s?</string>
+    <string name="alert_message_delete_manual_host">¿Eliminar la consola %s?</string>
+    <string name="action_keep">Conservar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_edit">Editar</string>
+    <string name="session_logs_empty_info">No hay logs de sesión.</string>
+    <string name="registered_hosts_empty_info">No hay consolas registradas.</string>
+    <string name="display_hosts_empty_discovery_off_info">Aún no hay consolas.\nActiva Discovery para buscarlas en tu red local.</string>
+    <string name="display_hosts_empty_discovery_on_info">No hay consolas agregadas ni descubiertas.</string>
+    <string name="alert_message_no_video">Conectado, pero no llega video. Reconecta, o prueba el codec H264 y una resolución menor en Ajustes.</string>
+    <string name="action_keep_waiting">Seguir esperando</string>
+    <string name="alert_message_export_failed">No se pudieron exportar los ajustes:\n%s</string>
+    <string name="alert_message_export_warning">El archivo contiene las claves de tu consola en texto plano. Compártelo solo contigo.</string>
+    <string name="preferences_quality_preset_title">Preset de calidad</string>
+    <string name="preferences_quality_preset_summary">Ajusta resolución, FPS y bitrate a la vez. Una PS4 base llega hasta 720p.</string>
+    <string name="quality_preset_performance">Rendimiento: 720p · 60 FPS · 10 Mbps</string>
+    <string name="quality_preset_balanced">Equilibrado: 1080p · 60 FPS · 15 Mbps</string>
+    <string name="quality_preset_quality">Calidad: 1080p · 60 FPS · 30 Mbps</string>
+    <string name="quality_preset_default">Predeterminado: 720p · 60 FPS · bitrate automático</string>
+    <string name="stream_on_screen_controls">Controles en pantalla</string>
+    <string name="stream_touchpad_only">Solo touchpad</string>
+    <string-array name="touchpad_overlay_entries">
+        <item>Siempre</item>
+        <item>Solo al tocar</item>
+        <item>Nunca</item>
+    </string-array>
+    <string-array name="hidden_ps_position_entries">
+        <item>Arriba a la izquierda</item>
+        <item>Arriba al centro</item>
+        <item>Arriba a la derecha</item>
+        <item>Abajo a la izquierda</item>
+        <item>Abajo al centro</item>
+        <item>Abajo a la derecha</item>
+    </string-array>
+    <string-array name="hidden_ps_visibility_entries">
+        <item>Nunca</item>
+        <item>Siempre</item>
+        <item>Mientras lo presionas</item>
+    </string-array>
+</resources>

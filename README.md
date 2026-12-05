@@ -73,10 +73,15 @@ coordinates, so the tint is a visual aid, not a new protocol feature.
 
 ![Touchpad tint ramp](docs/images/touchpad-tint.png)
 
-**Repair on demand.** Losing packets leaves blocks on screen until a keyframe arrives.
-The receiver notices the damage - a frame with failed FEC, or a run of frames that never
-arrived - and asks the console for a keyframe instead of waiting for its own schedule.
-One request every 500 ms at most, and the picture heals without leaving the session.
+**Frame loss handling.** Settings → Video and network → *When video packets are lost*:
+show damaged frames, show them and request a keyframe (default), or freeze the last good
+picture while requesting it. Requests back off from 0.5 to 4 s and stop after four
+unanswered tries; the picture is never held longer than 1.5 s.
+
+The receiver reads each delta frame's header to know which earlier frame it is built on.
+If that one never arrived whole, the frame counts as damaged and the console is told; the
+picture counts as repaired again as soon as a frame built on an intact one arrives. In
+that case a keyframe is only requested if no such frame shows up within 150 ms.
 The [Diagnostics](#diagnostics) section explains how to reproduce the failure and watch
 the repair.
 
@@ -101,9 +106,8 @@ polls every 2 s for up to a minute, connecting as soon as the console answers.
 With several consoles the one marked *Use for autoconnect* is used; otherwise the
 list is shown. Leaving a stream still returns to the list.
 
-**Rumble strength and bitrate.** Rumble has a 0-150% scale over the motor instead
-of on/off. The bitrate is a slider from 0 (Auto) to 100 Mbit, where Auto shows what
-the preset table resolves to instead of pretending to be a guess by the console.
+**Rumble strength and bitrate.** Rumble has a 0-150% scale and plays on the controller
+when it has motors. The bitrate is a number in Mbps, empty or 0 for automatic.
 The stream overlay carries the current value and can change it mid-session: the
 bitrate travels in the launch specification, so the app closes the session and
 opens a new one with the new ceiling, keeping the player on the same screen. 45
@@ -180,8 +184,7 @@ so they are worth naming:
 
 What the review found and has **not** been fixed yet is written down in
 [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md), with the reason each one is still
-there. The short version: the session lifecycle still runs on the UI thread, and
-there is no recovery if the decoder itself fails.
+there. The short version: much of it is waiting to be verified on hardware.
 
 ## Versioning
 
@@ -189,8 +192,8 @@ The fork has its own version line: `v1.0.0` is the first release, independent of
 the upstream number. The upstream base of each release is stated in the release
 notes and in the commit history, since a rebase can move it without this fork's
 own version changing. Inside the app, the version shown is the fork version, with
-`-side` appended for the `sideapk` flavour; `versionCode` grows with every CI run
-so an update always installs over the previous build.
+`-side` appended for the `sideapk` flavour. Tags derive `versionCode` from the version
+(1.5.0 is 10500); other builds use the defaults in `android/app/build.gradle`.
 
 ## Install
 
@@ -210,8 +213,8 @@ registering again.
 
 ## Build
 
-Requirements: JDK 17, Android SDK with `platforms;android-35`,
-`build-tools;35.0.0`, `ndk;29.0.14206865`, `cmake;3.22.1`, and `protoc` on PATH
+Requirements: JDK 17, Android SDK with `platforms;android-36`,
+`build-tools;36.0.0`, `ndk;29.0.14206865`, `cmake;3.22.1`, and `protoc` on PATH
 (protobuf 21.12 works).
 
 ```bash

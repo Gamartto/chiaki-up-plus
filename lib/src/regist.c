@@ -579,7 +579,7 @@ static ChiakiErrorCode regist_recv_response(ChiakiRegist *regist, ChiakiRegister
 		return CHIAKI_ERR_INVALID_RESPONSE;
 	}
 
-	if(content_size + header_size > sizeof(buf))
+	if(content_size > sizeof(buf) - header_size) // the sum could wrap
 	{
 		CHIAKI_LOGE(regist->log, "Regist response content too big");
 		return CHIAKI_ERR_BUF_TOO_SMALL;
@@ -609,7 +609,7 @@ static ChiakiErrorCode regist_recv_response(ChiakiRegist *regist, ChiakiRegister
 	chiaki_rpcrypt_decrypt(rpcrypt, 0, payload, payload, payload_size);
 
 	CHIAKI_LOGI(regist->log, "Regist response payload (decrypted):");
-	chiaki_log_hexdump(regist->log, CHIAKI_LOG_VERBOSE, payload, payload_size);
+	// Not dumped: it carries the console keys.
 
 	err = regist_parse_response_payload(regist, host, (char *)payload, payload_size);
 	if(err != CHIAKI_ERR_SUCCESS)

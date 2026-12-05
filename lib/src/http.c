@@ -139,6 +139,9 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_recv_http_header(int sock, char *buf, size_
 	*received_size = 0;
 	while(true)
 	{
+		if(!buf_size)
+			return CHIAKI_ERR_BUF_TOO_SMALL; // no end of header in sight
+
 		if(stop_pipe)
 		{
 			ChiakiErrorCode err = chiaki_stop_pipe_select_single(stop_pipe, sock, false, timeout_ms);
@@ -159,6 +162,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_recv_http_header(int sock, char *buf, size_
 			return received == 0 ? CHIAKI_ERR_DISCONNECTED : CHIAKI_ERR_NETWORK;
 
 		*received_size += received;
+		buf_size -= (size_t)received;
 		for(; received > 0; buf++, received--)
 		{
 			switch(*buf)

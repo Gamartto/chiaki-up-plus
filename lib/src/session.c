@@ -233,10 +233,10 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_init(ChiakiSession *session, Chiaki
 	session->connect_info.enable_dualsense = connect_info->enable_dualsense;
 
 	return CHIAKI_ERR_SUCCESS;
-error_stop_pipe:
-	chiaki_stop_pipe_fini(&session->stop_pipe);
 error_ctrl:
 	chiaki_ctrl_fini(&session->ctrl);
+error_stop_pipe:
+	chiaki_stop_pipe_fini(&session->stop_pipe);
 error_state_mutex:
 	chiaki_mutex_fini(&session->state_mutex);
 error_state_cond:
@@ -285,11 +285,31 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_stop(ChiakiSession *session)
 
 CHIAKI_EXPORT void chiaki_session_set_artificial_video_loss(ChiakiSession *session, unsigned int every_n)
 {
+	chiaki_mutex_lock(&session->stream_connection.receiver_mutex);
 	session->artificial_video_loss = every_n;
 	// The receiver only exists once the session thread is running; if it is already
 	// there, apply it now, otherwise the stream connection picks it up on creation.
 	if(session->stream_connection.video_receiver)
 		chiaki_video_receiver_set_artificial_loss(session->stream_connection.video_receiver, every_n);
+	chiaki_mutex_unlock(&session->stream_connection.receiver_mutex);
+}
+
+CHIAKI_EXPORT void chiaki_session_set_video_loss_mode(ChiakiSession *session, ChiakiLossMode mode)
+{
+	chiaki_mutex_lock(&session->stream_connection.receiver_mutex);
+	session->video_loss_mode = mode;
+	if(session->stream_connection.video_receiver)
+		chiaki_video_receiver_set_loss_mode(session->stream_connection.video_receiver, mode);
+	chiaki_mutex_unlock(&session->stream_connection.receiver_mutex);
+}
+
+CHIAKI_EXPORT void chiaki_session_get_video_debug(ChiakiSession *session, ChiakiVideoReceiverDebug *debug)
+{
+	memset(debug, 0, sizeof(*debug));
+	chiaki_mutex_lock(&session->stream_connection.receiver_mutex);
+	if(session->stream_connection.video_receiver)
+		chiaki_video_receiver_get_debug(session->stream_connection.video_receiver, debug);
+	chiaki_mutex_unlock(&session->stream_connection.receiver_mutex);
 }
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_request_idr(ChiakiSession *session)
@@ -738,7 +758,7 @@ static ChiakiErrorCode session_thread_request_session(ChiakiSession *session, Ch
 	}
 
 	CHIAKI_LOGI(session->log, "Sending session request");
-	chiaki_log_hexdump(session->log, CHIAKI_LOG_VERBOSE, (uint8_t *)buf, request_len);
+	// Not dumped: the request carries the registration key.
 
 	int sent = send(session_sock, buf, (size_t)request_len, 0);
 	if(sent < 0)

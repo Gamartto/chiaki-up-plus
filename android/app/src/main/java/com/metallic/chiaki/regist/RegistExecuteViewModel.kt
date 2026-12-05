@@ -31,7 +31,8 @@ class RegistExecuteViewModel(val database: AppDatabase): ViewModel()
 	private val _state = MutableLiveData<State>(State.IDLE)
 	val state: LiveData<State> get() = _state
 
-	private val log = ChiakiRxLog(ChiakiLog.Level.ALL.value/* and ChiakiLog.Level.VERBOSE.value.inv()*/)
+	// Verbose stays off: it dumps raw protocol data onto a screen people share.
+	private val log = ChiakiRxLog(ChiakiLog.Level.ALL.value and ChiakiLog.Level.VERBOSE.value.inv())
 	private var regist: Regist? = null
 
 	val logText: LiveData<String> = log.logText.toLiveData()
@@ -87,7 +88,7 @@ class RegistExecuteViewModel(val database: AppDatabase): ViewModel()
 			.doOnComplete {
 				saveHost()
 			}
-			.subscribe()
+			.subscribe({}, { error -> databaseFailed(error) })
 			.addTo(disposable)
 	}
 
@@ -110,11 +111,17 @@ class RegistExecuteViewModel(val database: AppDatabase): ViewModel()
 			}
 			.subscribeOn(Schedulers.io())
 			.observeOn(AndroidSchedulers.mainThread())
-			.subscribe {
+			.subscribe({
 				Log.i("RegistExecute", "Registered Host saved in db")
 				_state.value = State.SUCCESSFUL
-			}
+			}, { error -> databaseFailed(error) })
 			.addTo(disposable)
+	}
+
+	private fun databaseFailed(error: Throwable)
+	{
+		log.log.e("Failed to save the registered console: ${error.message}")
+		_state.value = State.FAILED
 	}
 
 	override fun onCleared()

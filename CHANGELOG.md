@@ -3,6 +3,48 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## 1.6.0
+
+- **Requires Android 13 or later.** Built for Android 16 (targetSdk 36).
+- OpenSSL 1.1.1s, which no longer receives security fixes, replaced by 3.5 LTS.
+  Oboe 1.10.0, current AndroidX, Material, Room and Kotlin.
+- Fixed memory safety problems when handling malformed network data, including a heap
+  overflow on frames of impossible size.
+- Fixed possible crashes and hangs in registration, discovery, audio and video teardown,
+  and a window leak every time the video surface went away.
+- Motion sensors no longer flood the console with controller packets; buttons are never
+  delayed by that limit.
+- Connecting a controller no longer restarts the stream screen; buttons are released if
+  it disconnects; controllers that send the dpad as keys work; stick input is delivered
+  without batching.
+- Auto connect gives discovery a moment before using a manually added console, so one in
+  rest mode is woken first.
+- Setup and settings screens no longer sit under the system bars or the keyboard, and
+  Settings keeps the current page after a rotation.
+
+## 1.5.0
+
+- **Frame loss handling is selectable:** show, request repair (default, with backoff) or
+  freeze the last good frame while repairing.
+- Lost reference frames are detected from the H.264/H.265 slice headers, so a damaged
+  picture is known to be damaged, and repaired, without waiting for a keyframe.
+- Less self-inflicted loss: 4 MiB socket receive buffer (was 100 KiB) and a longer wait
+  for a busy decoder before dropping a frame.
+- Fixed: duplicated or late audio packets were reported to the console as heavy loss.
+- Diagnostics overlay shows lost and repaired references and late packets.
+- Fixed: audio stayed delayed after a network stall; L2/R2 sent as buttons waited for the
+  next input; triggers reported on the brake/gas axes were ignored.
+- PS4 streams are always H.264, and keyframes are detected correctly.
+- Fixed: accents in the console keyboard, keyboard cancel, reconnect reopening in the
+  background, stuck buttons, duplicated consoles on import, autoconnect running after
+  leaving, motion on landscape-natural devices.
+- Security: console keys no longer reach the logs or Android backups; the exported file
+  is removed on the next launch.
+- Low latency decoder hints, surface frame rate, Wi-Fi low latency lock, shorter audio
+  buffer, session teardown off the UI thread, warning when no video arrives.
+- Rumble on the controller, quality presets, experimental HDR, Spanish translation,
+  reorganised settings, overlay in two rows.
+
 ## 1.4.1
 
 - **The keyframe request is off.** It worked - the console answered 2 of 2 - but on a

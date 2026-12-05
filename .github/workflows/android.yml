@@ -9,7 +9,9 @@ on:
         default: sideapk
         options: [sideapk, standard, ambos]
   push:
+    branches: ["**"]
     tags: ["v*"]
+  pull_request:
 
 permissions:
   contents: write
@@ -23,6 +25,26 @@ env:
   PROTOC_VERSION: "21.12"
 
 jobs:
+  c-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - name: Submodules
+        run: git submodule update --init --recursive third-party/nanopb third-party/jerasure third-party/gf-complete test/munit
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake protobuf-compiler python3-protobuf libssl-dev libopus-dev
+      - name: Build and run the library tests
+        run: |
+          cmake -S . -B build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_C_FLAGS=-std=gnu11 -DCHIAKI_ENABLE_GUI=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_ANDROID=OFF \
+                -DCHIAKI_ENABLE_SETSU=OFF -DCHIAKI_ENABLE_FFMPEG_DECODER=OFF
+          cmake --build build --target chiaki-unit -j"$(nproc)"
+          ./build/test/chiaki-unit
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -60,7 +82,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" \
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" \
                         "ndk;$NDK_VERSION" "cmake;3.22.1" > /dev/null
           ls "$SDK/ndk"
 
@@ -80,7 +102,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             android/app/.cxx
-          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'CMakeLists.txt', 'lib/**/*.c', 'lib/**/*.h') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'CMakeLists.txt', 'cmake/**', 'lib/**/*.c', 'lib/**/*.h') }}
           restore-keys: gradle-${{ runner.os }}-
 
       - name: Signing and local.properties
@@ -111,11 +133,11 @@ jobs:
       # Robolectric downloads its Android runtime jar from Maven Central on the first
       # run; without this cache a flaky connection fails the tests before they start.
       - name: Cache Robolectric
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository
-          key: robolectric-4.14.1-${{ runner.os }}-${{ hashFiles('android/app/build.gradle') }}
-          restore-keys: robolectric-4.14.1-
+          key: robolectric-4.16.1-${{ runner.os }}-${{ hashFiles('android/app/build.gradle') }}
+          restore-keys: robolectric-4.16.1-
 
       - name: Unit tests
         working-directory: android
@@ -129,7 +151,7 @@ jobs:
         working-directory: android
         run: |
           set -e
-          case "${{ github.event.inputs.target || 'ambos' }}" in
+          case "${{ github.event.inputs.target || (startsWith(github.ref, 'refs/tags/v') && 'ambos') || 'sideapk' }}" in
             sideapk)  TASKS="assembleSideapkRelease" ;;
             standard) TASKS="assembleStandardRelease" ;;
             *)        TASKS="assembleSideapkRelease assembleStandardRelease" ;;
@@ -137,16 +159,16 @@ jobs:
           echo "Tareas: $TASKS"
           # The tag carries the fork version (v1.0.0 -> 1.0.0), and versionCode is
           # derived from it as major*10000 + minor*100 + patch: monotonic with the
-          # version instead of with the run number. Run numbers gave a published 1.4.0
-          # a lower code than the 1.4.0-dev builds it was meant to replace, and Android
-          # refuses to install over a higher one.
-          FORK_VERSION="${GITHUB_REF_NAME#v}"
-          case "$GITHUB_REF" in refs/tags/v*) : ;; *) FORK_VERSION="1.0.0" ;; esac
-          IFS=. read -r V_MAJOR V_MINOR V_PATCH <<< "$FORK_VERSION"
-          FORK_CODE=$((V_MAJOR * 10000 + V_MINOR * 100 + V_PATCH))
-          echo "Fork version: $FORK_VERSION (code $FORK_CODE)"
-          ./gradlew $TASKS -Parm64only -PforkVersion="$FORK_VERSION" -PforkVersionCode="$FORK_CODE" \
-            --no-daemon -Dorg.gradle.jvmargs="-Xmx3g"
+          # version instead of with the run number. Other builds use the defaults in
+          # app/build.gradle.
+          VERSION_ARGS=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            FORK_VERSION="${GITHUB_REF_NAME#v}"
+            IFS=. read -r V_MAJOR V_MINOR V_PATCH <<< "$FORK_VERSION"
+            FORK_CODE=$((V_MAJOR * 10000 + V_MINOR * 100 + V_PATCH))
+            VERSION_ARGS="-PforkVersion=$FORK_VERSION -PforkVersionCode=$FORK_CODE"
+          fi
+          ./gradlew $TASKS -Parm64only $VERSION_ARGS --no-daemon -Dorg.gradle.jvmargs="-Xmx3g"
 
       - name: Collect the APKs
         run: |
@@ -159,7 +181,7 @@ jobs:
             out="dist/chiaki-up-plus-${flavour}-${SHORT}.apk"
             cp "$src" "$out"
             echo "--- $out"
-            "${ANDROID_SDK_ROOT}/build-tools/35.0.0/aapt2" dump badging "$out" | grep -E "^package|application-label:" || true
+            "${ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt2" dump badging "$out" | grep -E "^package|application-label:" || true
           done
           ls -l dist
 
