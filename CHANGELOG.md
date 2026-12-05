@@ -3,7 +3,7 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
-## 1.6.0 (in development)
+## 1.6.0
 
 - **Requires Android 13 or later.** Built for Android 16 (targetSdk 36).
 - OpenSSL 1.1.1s, which no longer receives security fixes, replaced by 3.5 LTS.
