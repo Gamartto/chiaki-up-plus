@@ -295,15 +295,16 @@ static void *ctrl_thread_func(void *user)
 			uint32_t payload_size = *((uint32_t *)ctrl->recv_buf);
 			payload_size = ntohl(payload_size);
 
-			if(ctrl->recv_buf_size < 8 + payload_size)
+			// Compared this way round: 8 + payload_size wraps for huge values.
+			if(payload_size > sizeof(ctrl->recv_buf) - 8)
 			{
-				if(8 + payload_size > sizeof(ctrl->recv_buf))
-				{
-					CHIAKI_LOGE(ctrl->session->log, "Ctrl buffer overflow!");
-					overflow = true;
-				}
+				CHIAKI_LOGE(ctrl->session->log, "Ctrl buffer overflow!");
+				overflow = true;
 				break;
 			}
+
+			if(ctrl->recv_buf_size < 8 + payload_size)
+				break;
 
 			uint16_t msg_type = *((chiaki_unaligned_uint16_t *)(ctrl->recv_buf + 4));
 			msg_type = ntohs(msg_type);
@@ -519,7 +520,7 @@ static void ctrl_message_received_session_id(ChiakiCtrl *ctrl, uint8_t *payload,
 
 	if(payload_size < 2)
 	{
-		CHIAKI_LOGE(ctrl->session->log, "Invalid Session Id \"%s\" received", payload);
+		CHIAKI_LOGE(ctrl->session->log, "Invalid Session Id received");
 		return;
 	}
 
@@ -626,11 +627,20 @@ static void ctrl_message_received_login(ChiakiCtrl *ctrl, uint8_t *payload, size
 
 static void ctrl_message_received_keyboard_open(ChiakiCtrl *ctrl, uint8_t *payload, size_t payload_size)
 {
-	assert(payload_size >= sizeof(CtrlKeyboardOpenMessage));
-
+	// Checked rather than asserted: release builds drop asserts, and the length
+	// comes from the network.
+	if(payload_size < sizeof(CtrlKeyboardOpenMessage))
+	{
+		CHIAKI_LOGE(ctrl->session->log, "Ctrl received a truncated keyboard open message");
+		return;
+	}
 	CtrlKeyboardOpenMessage *msg = (CtrlKeyboardOpenMessage *)payload;
 	msg->text_length = ntohl(msg->text_length);
-	assert(payload_size == sizeof(CtrlKeyboardOpenMessage) + msg->text_length);
+	if(msg->text_length != payload_size - sizeof(CtrlKeyboardOpenMessage))
+	{
+		CHIAKI_LOGE(ctrl->session->log, "Ctrl received a keyboard open message with a wrong text length");
+		return;
+	}
 
 	uint8_t *buffer = msg->text_length > 0 ? malloc((size_t)msg->text_length + 1) : NULL;
 	if(buffer)
@@ -661,11 +671,18 @@ static void ctrl_message_received_keyboard_close(ChiakiCtrl *ctrl, uint8_t *payl
 
 static void ctrl_message_received_keyboard_text_change(ChiakiCtrl *ctrl, uint8_t *payload, size_t payload_size)
 {
-	assert(payload_size >= sizeof(CtrlKeyboardTextResponseMessage));
-
+	if(payload_size < sizeof(CtrlKeyboardTextResponseMessage))
+	{
+		CHIAKI_LOGE(ctrl->session->log, "Ctrl received a truncated keyboard text message");
+		return;
+	}
 	CtrlKeyboardTextResponseMessage *msg = (CtrlKeyboardTextResponseMessage *)payload;
 	msg->text_length1 = ntohl(msg->text_length1);
-	assert(payload_size == sizeof(CtrlKeyboardTextResponseMessage) + msg->text_length1);
+	if(msg->text_length1 != payload_size - sizeof(CtrlKeyboardTextResponseMessage))
+	{
+		CHIAKI_LOGE(ctrl->session->log, "Ctrl received a keyboard text message with a wrong text length");
+		return;
+	}
 
 	uint8_t *buffer = msg->text_length1 > 0 ? malloc((size_t)msg->text_length1 + 1) : NULL;
 	if(buffer)
@@ -796,7 +813,10 @@ static ChiakiErrorCode ctrl_connect(ChiakiCtrl *ctrl)
 	uint8_t ostype_enc[128];
 	size_t ostype_len = strlen(SESSION_OSTYPE) + 1;
 	if(ostype_len > sizeof(ostype_enc))
+	{
+		err = CHIAKI_ERR_BUF_TOO_SMALL;
 		goto error;
+	}
 	err = chiaki_rpcrypt_encrypt(&session->rpcrypt, ctrl->crypt_counter_local++, (const uint8_t *)SESSION_OSTYPE, ostype_enc, ostype_len);
 	if(err != CHIAKI_ERR_SUCCESS)
 		goto error;
@@ -891,7 +911,10 @@ static ChiakiErrorCode ctrl_connect(ChiakiCtrl *ctrl)
 			have_streaming_type ? streaming_type_b64 : "",
 			have_streaming_type ? "\r\n" : "");
 	if(request_len < 0 || request_len >= sizeof(buf))
+	{
+		err = CHIAKI_ERR_BUF_TOO_SMALL;
 		goto error;
+	}
 
 	CHIAKI_LOGI(session->log, "Sending ctrl request");
 	// Not dumped: the request carries authentication data.
@@ -900,6 +923,7 @@ static ChiakiErrorCode ctrl_connect(ChiakiCtrl *ctrl)
 	if(sent < 0)
 	{
 		CHIAKI_LOGE(session->log, "Failed to send ctrl request");
+		err = CHIAKI_ERR_NETWORK;
 		goto error;
 	}
 

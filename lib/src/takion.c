@@ -328,7 +328,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect(ChiakiTakion *takion, Chiaki
 	}
 
 	err = chiaki_thread_create(&takion->thread, takion_thread_func, takion);
-	if(r != CHIAKI_ERR_SUCCESS)
+	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		ret = err;
 		goto error_sock;
@@ -903,7 +903,10 @@ static void takion_postpone_packet(ChiakiTakion *takion, uint8_t *buf, size_t bu
 	{
 		takion->postponed_packets = calloc(TAKION_POSTPONE_PACKETS_SIZE, sizeof(ChiakiTakionPostponedPacket));
 		if(!takion->postponed_packets)
+		{
+			free(buf);
 			return;
+		}
 		takion->postponed_packets_size = TAKION_POSTPONE_PACKETS_SIZE;
 		takion->postponed_packets_count = 0;
 	}
@@ -911,6 +914,7 @@ static void takion_postpone_packet(ChiakiTakion *takion, uint8_t *buf, size_t bu
 	if(takion->postponed_packets_count >= takion->postponed_packets_size)
 	{
 		CHIAKI_LOGE(takion->log, "Should postpone a packet, but there is no space left");
+		free(buf);
 		return;
 	}
 
@@ -1345,6 +1349,15 @@ static ChiakiErrorCode av_packet_parse(bool v12, ChiakiTakionAVPacket *packet, C
 	packet->codec = av[8];
 	uint32_t key_pos_low = ntohl(*((chiaki_unaligned_uint32_t *)(av + 0xd)));
 	packet->key_pos = chiaki_key_state_request_pos(key_state, key_pos_low, true);
+
+	// Everything read below has to be there; the optional fields add up to more
+	// than the smallest header.
+	size_t fields_size = 0x11
+			+ (packet->is_video ? 3 + 1 : 1)
+			+ (packet->uses_nalu_info_structs ? 3 : 0)
+			+ (v12 && !packet->is_video ? 1 : 0);
+	if(av_size < fields_size)
+		return CHIAKI_ERR_BUF_TOO_SMALL;
 
 	uint8_t unknown_1 = av[0x11]; (void)unknown_1;
 

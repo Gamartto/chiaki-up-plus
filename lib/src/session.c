@@ -233,10 +233,10 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_init(ChiakiSession *session, Chiaki
 	session->connect_info.enable_dualsense = connect_info->enable_dualsense;
 
 	return CHIAKI_ERR_SUCCESS;
-error_stop_pipe:
-	chiaki_stop_pipe_fini(&session->stop_pipe);
 error_ctrl:
 	chiaki_ctrl_fini(&session->ctrl);
+error_stop_pipe:
+	chiaki_stop_pipe_fini(&session->stop_pipe);
 error_state_mutex:
 	chiaki_mutex_fini(&session->state_mutex);
 error_state_cond:

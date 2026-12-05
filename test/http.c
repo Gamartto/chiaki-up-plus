@@ -3,6 +3,13 @@
 #include <munit.h>
 
 #include <chiaki/http.h>
+
+#ifndef _WIN32
+#include <sys/socket.h>
+#include <unistd.h>
+#include <string.h>
+#include <stdlib.h>
+#endif
 #include <stdio.h>
 
 static char * const response_crlf =
@@ -65,7 +72,32 @@ static MunitParameterEnum params[] = {
 		{ NULL, NULL }
 };
 
+#ifndef _WIN32
+static MunitResult test_recv_header_stays_in_bounds(const MunitParameter params[], void *user)
+{
+	// A peer that never ends its header must not make the receiver write past the buffer.
+	int fds[2];
+	munit_assert_int(socketpair(AF_UNIX, SOCK_STREAM, 0, fds), ==, 0);
+	char junk[64];
+	memset(junk, 'x', sizeof(junk));
+	for(int i=0; i<8; i++)
+		munit_assert_int((int)write(fds[1], junk, sizeof(junk)), ==, (int)sizeof(junk));
+	char *buf = munit_malloc(100);
+	size_t header_size, received_size;
+	ChiakiErrorCode err = chiaki_recv_http_header(fds[0], buf, 100, &header_size, &received_size, NULL, 0);
+	munit_assert_int(err, ==, CHIAKI_ERR_BUF_TOO_SMALL);
+	munit_assert_size(received_size, ==, 100);
+	free(buf);
+	close(fds[0]);
+	close(fds[1]);
+	return MUNIT_OK;
+}
+#endif
+
 MunitTest tests_http[] = {
+#ifndef _WIN32
+	{ "/recv_header_bounds", test_recv_header_stays_in_bounds, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL },
+#endif
 	{
 		"/response_parse",
 		test_http_response_parse,
