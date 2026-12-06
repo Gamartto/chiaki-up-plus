@@ -223,4 +223,13 @@
             android:defaultValue="0"
             app:showSeekBarValue="true" />
     </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="category_disclaimer">
+        <Preference
+            app:key="disclaimer"
+            app:title="@string/preferences_disclaimer_title"
+            app:summary="@string/preferences_disclaimer_summary"
+            app:selectable="false" />
+    </PreferenceCategory>
 </PreferenceScreen>

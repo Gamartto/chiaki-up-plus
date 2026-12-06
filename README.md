@@ -3,7 +3,21 @@
 
 # Chiaki-Up+
 
-**Disclaimer:** This project is not endorsed or certified by Sony Interactive Entertainment LLC.
+## Disclaimer
+
+This is a personal project, provided **AS IS**, without warranty of any kind and
+**without support**. Use it at your own risk.
+
+It is an unofficial client, not affiliated with, endorsed or certified by Sony
+Interactive Entertainment LLC. As stated in the
+[PlayStation Terms of Service](https://www.playstation.com/legal/psnterms/), using
+unauthorized hardware or software to access PlayStation services is not allowed, and
+breaching the terms may lead to the temporary or permanent suspension of your account
+or console. The wording varies by country: read the terms that apply to you.
+
+PlayStation, PS4 and PS5 are trademarks of Sony Interactive Entertainment.
+
+## About this fork
 
 An Android client for PlayStation 4 and PlayStation 5 Remote Play, forked from
 [Chiaki-Up](https://github.com/gameblabla/chiaki-up), which is itself a fork of

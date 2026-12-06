@@ -200,4 +200,6 @@
     <string name="preferences_fps_key">stream_fps</string>
     <string name="preferences_bitrate_key">stream_bitrate</string>
     <string name="preferences_codec_key">stream_codec</string>
+    <string name="preferences_disclaimer_title">Disclaimer</string>
+    <string name="preferences_disclaimer_summary">Personal project provided AS IS, without warranty or support. Unofficial client, not affiliated with Sony Interactive Entertainment. As stated in the PlayStation Terms of Service, using unauthorized software to access PlayStation services is not allowed and may lead to suspension of your account or console. Use at your own risk.</string>
 </resources>

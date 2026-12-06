@@ -3,8 +3,9 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
-## 1.6.1 (in development)
+## 1.6.1
 
+- Added an AS-IS, no-support disclaimer to the README, Settings and release notes.
 - In a stream, the overlay, touch controls, statistics and hidden PS button stay clear
   of the camera cutout; the video still uses the whole screen.
 - Confirming the bitrate dialog without moving the slider no longer changes the

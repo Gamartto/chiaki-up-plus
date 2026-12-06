@@ -162,4 +162,6 @@
         <item>Siempre</item>
         <item>Mientras lo presionas</item>
     </string-array>
+    <string name="preferences_disclaimer_title">Aviso legal</string>
+    <string name="preferences_disclaimer_summary">Proyecto personal entregado AS IS, sin garantía ni soporte. Cliente no oficial, sin relación con Sony Interactive Entertainment. Según los Terms of Service de PlayStation, usar software no autorizado para acceder a sus servicios no está permitido y puede causar la suspensión de tu cuenta o consola. Úsalo bajo tu propio riesgo.</string>
 </resources>
