@@ -5,13 +5,14 @@ each entry says which upstream release it was rebased on.
 
 ## 1.7.0
 
-- **HDR** (PS5): new setting "Video and network" → HDR with Off (default), "When this screen supports
-  it" and "Always (for testing)". Auto checks that the screen shows HDR10 and a decoder
-  hardware decoder handles HEVC Main10, and streams in SDR otherwise. The decoder is set
-  up for 10-bit, with a fallback if it refuses; the colours come from the stream itself. HDR always uses H265; a PS4 never
-  asks for it. The statistics overlay shows whether the picture really is HDR10 or SDR.
-  It applies from the next stream. The old "H265 HDR" codec choice becomes H265 with HDR
-  set to Auto.
+- **HDR** (PS5): new setting "Video and network" → HDR with Off (default), "When this
+  screen supports it" and "Always (for testing)". Auto checks that the screen shows
+  HDR10 and a hardware decoder handles HEVC Main10, and streams in SDR
+  otherwise. The decoder is set up for 10-bit, with a fallback if it refuses; the
+  colours come from the stream itself. HDR always uses H265; a PS4 never asks for it.
+  The statistics overlay shows whether the picture really is HDR10 or SDR. It applies
+  from the next stream. The old "H265 HDR" codec choice becomes H265 with HDR set to
+  Auto.
 
 ## 1.6.2
 

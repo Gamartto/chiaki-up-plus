@@ -6,7 +6,6 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
-import android.os.Build
 import android.view.Display
 import androidx.annotation.StringRes
 import com.gameblabla.chiaki.R
@@ -66,12 +65,10 @@ object HdrSupport
 			?: return false
 		val types: IntArray = try
 		{
-			if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-				// the mode lists what the panel can do; isHdr also drops what the user turned off
-				if(display.isHdr) display.mode.supportedHdrTypes else IntArray(0)
-			else
-				@Suppress("DEPRECATION")
-				display.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)
+			// Deprecated on 34 in favour of Display.Mode, but this one leaves out the HDR
+			// types the user turned off in the system settings, and the mode does not.
+			@Suppress("DEPRECATION")
+			display.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)
 		}
 		catch(e: RuntimeException)
 		{
