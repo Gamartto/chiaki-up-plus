@@ -32,3 +32,4 @@ chiaki.conf
 *.keystore
 android/local.properties
 dist/
+__pycache__/

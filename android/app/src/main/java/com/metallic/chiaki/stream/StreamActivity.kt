@@ -5,6 +5,7 @@ package com.gameblabla.chiaki.stream
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Matrix
 import android.net.wifi.WifiManager
 import android.os.*
@@ -39,6 +40,8 @@ import com.gameblabla.chiaki.touchcontrols.HiddenPsGeometry
 import com.gameblabla.chiaki.touchcontrols.HiddenPsHotspotView
 import com.gameblabla.chiaki.touchcontrols.TouchControlsFragment
 import com.gameblabla.chiaki.touchcontrols.TouchpadOnlyFragment
+import com.gameblabla.chiaki.touchcontrols.TouchMappingEditorActivity
+import com.gameblabla.chiaki.touchcontrols.TouchProfileStore
 import io.reactivex.disposables.CompositeDisposable
 import java.util.Locale
 import io.reactivex.rxkotlin.addTo
@@ -107,8 +110,16 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		})
 		binding.onScreenControlsSwitch.setOnCheckedChangeListener { _, isChecked ->
 			viewModel.setOnScreenControlsEnabled(isChecked)
+			applyTouchMapping()
 			showOverlay()
 		}
+
+		// Touch mapping: the controls container turns zone touches into buttons.
+		binding.controlsContainer.controllerState
+			.subscribe { viewModel.input.touchMappingState = it }
+			.addTo(controlsDisposable)
+		binding.touchMappingButton.setOnClickListener { showTouchMappingDialog() }
+		applyTouchMapping()
 
 		viewModel.touchpadOnlyEnabled.observe(this, Observer {
 			if(binding.touchpadOnlySwitch.isChecked != it)
@@ -686,6 +697,42 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private val controlsDisposable = CompositeDisposable()
 
+	/**
+	 * Hands the active touch profile to the controls container, or none: mapping only
+	 * works with the on-screen controls off, since they cover the screen.
+	 */
+	private fun applyTouchMapping()
+	{
+		val onScreen = viewModel.onScreenControlsEnabled.value ?: false
+		binding.controlsContainer.profile = if(onScreen) null else TouchProfileStore(this).activeProfile
+	}
+
+	private fun showTouchMappingDialog()
+	{
+		val store = TouchProfileStore(this)
+		val profiles = store.profiles
+		val labels = listOf(getString(R.string.touch_mapping_off)) + profiles.map { it.name } + getString(R.string.touch_mapping_edit)
+		val active = store.activeProfile
+		val checked = if(active == null) 0 else profiles.indexOfFirst { it.id == active.id } + 1
+		MaterialAlertDialogBuilder(this)
+			.setTitle(R.string.stream_touch_mapping_label)
+			.setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+				when
+				{
+					which == 0 -> store.enabled = false
+					which <= profiles.size ->
+					{
+						store.activeId = profiles[which - 1].id
+						store.enabled = true
+					}
+					else -> startActivity(Intent(this, TouchMappingEditorActivity::class.java))
+				}
+				applyTouchMapping()
+				dialog.dismiss()
+			}
+			.show()
+	}
+
 	private fun onControlsFragment(fragment: Fragment)
 	{
 		if(fragment is TouchControlsFragment)
@@ -711,6 +758,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		}
 		hideSystemUI()
 		acquireWifiLock()
+		// Back from the profile editor, or from Settings: pick up any change.
+		applyTouchMapping()
 		viewModel.session.resume()
 	}
 

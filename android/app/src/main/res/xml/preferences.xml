@@ -92,6 +92,23 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:key="category_touch_mapping"
+        app:title="@string/preferences_category_title_touch_mapping">
+        <SwitchPreference
+            app:key="@string/preferences_touch_mapping_enabled_key"
+            app:title="@string/preferences_touch_mapping_enabled_title"
+            app:summary="@string/preferences_touch_mapping_enabled_summary"
+            app:icon="@drawable/ic_gamepad"
+            android:defaultValue="false" />
+
+        <Preference
+            app:key="@string/preferences_touch_mapping_edit_key"
+            app:title="@string/preferences_touch_mapping_edit_title"
+            app:summary="@string/preferences_touch_mapping_edit_summary"
+            app:icon="@drawable/ic_gamepad" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="category_controls"
         app:title="@string/preferences_category_title_controls">
         <SwitchPreference

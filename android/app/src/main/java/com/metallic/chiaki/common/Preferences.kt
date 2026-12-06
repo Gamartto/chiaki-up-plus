@@ -292,6 +292,11 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getInt(fsrSharpnessKey, 2).coerceIn(0, 20)
 		set(value) { sharedPreferences.edit().putInt(fsrSharpnessKey, value.coerceIn(0, 20)).apply() }
 
+	val touchMappingEnabledKey get() = resources.getString(R.string.preferences_touch_mapping_enabled_key)
+	var touchMappingEnabled
+		get() = sharedPreferences.getBoolean(touchMappingEnabledKey, false)
+		set(value) { sharedPreferences.edit().putBoolean(touchMappingEnabledKey, value).apply() }
+
 	val hdrModeKey get() = resources.getString(R.string.preferences_hdr_key)
 	var hdrMode: HdrMode
 		get() = HdrMode.fromValue(sharedPreferences.getString(hdrModeKey, null))

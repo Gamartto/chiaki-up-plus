@@ -58,7 +58,7 @@ class SettingsScreenTest
 		val screen = openSettings().preferenceScreen
 		for(key in listOf("rumble_enabled", "motion_enabled", "button_haptic_enabled",
 				"swap_cross_moon", "log_verbose", "ps_combo_enabled", "stats_at_bottom",
-				"touchpad_zone_tint", "auto_connect_enabled", "reliable_controller_events", "fsr_enabled"))
+				"touchpad_zone_tint", "auto_connect_enabled", "reliable_controller_events", "fsr_enabled", "touch_mapping_enabled"))
 		{
 			val preference = screen.findPreference<androidx.preference.Preference>(key)
 			assertNotNull("$key should exist", preference)

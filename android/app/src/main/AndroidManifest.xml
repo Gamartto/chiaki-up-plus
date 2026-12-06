@@ -57,6 +57,12 @@
             android:name=".settings.SettingsActivity" />
 
         <activity
+            android:name=".touchcontrols.TouchMappingEditorActivity"
+            android:theme="@style/StreamTheme"
+            android:screenOrientation="userLandscape"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout" />
+
+        <activity
             android:name=".regist.RegistActivity"
             android:theme="@style/MageTheme"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"

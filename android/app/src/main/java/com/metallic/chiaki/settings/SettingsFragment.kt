@@ -18,6 +18,7 @@ import com.gameblabla.chiaki.R
 import com.gameblabla.chiaki.common.HdrMode
 import com.gameblabla.chiaki.common.HdrSupport
 import com.gameblabla.chiaki.common.Preferences
+import com.gameblabla.chiaki.touchcontrols.TouchMappingEditorActivity
 import com.gameblabla.chiaki.common.exportAndShareAllSettings
 import com.gameblabla.chiaki.common.ext.viewModelFactory
 import com.gameblabla.chiaki.common.getDatabase
@@ -46,7 +47,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.hiddenPsEnabledKey to Binding({ preferences.hiddenPsEnabled }, { v: Boolean -> preferences.hiddenPsEnabled = v }),
 		preferences.diagnosticsEnabledKey to Binding({ preferences.diagnosticsEnabled }, { v: Boolean -> preferences.diagnosticsEnabled = v }),
 		preferences.reliableControllerEventsKey to Binding({ preferences.reliableControllerEvents }, { v: Boolean -> preferences.reliableControllerEvents = v }),
-		preferences.fsrEnabledKey to Binding({ preferences.fsrEnabled }, { v: Boolean -> preferences.fsrEnabled = v })
+		preferences.fsrEnabledKey to Binding({ preferences.fsrEnabled }, { v: Boolean -> preferences.fsrEnabled = v }),
+		preferences.touchMappingEnabledKey to Binding({ preferences.touchMappingEnabled }, { v: Boolean -> preferences.touchMappingEnabled = v })
 	)
 
 	private val strings = mapOf(
@@ -164,6 +166,9 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		})
 
 		preferenceScreen.findPreference<Preference>("quality_preset")?.setOnPreferenceClickListener { showQualityPresets(preferences); true }
+		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_touch_mapping_edit_key))?.setOnPreferenceClickListener {
+			startActivity(Intent(context, TouchMappingEditorActivity::class.java)); true
+		}
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_export_settings_key))?.setOnPreferenceClickListener { exportSettings(); true }
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_import_settings_key))?.setOnPreferenceClickListener { importSettings(); true }
 	}
