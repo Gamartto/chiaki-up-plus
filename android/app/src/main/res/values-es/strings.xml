@@ -85,6 +85,9 @@
     <string name="preferences_hidden_ps_position_title">Posición del botón PS oculto</string>
     <string name="preferences_hidden_ps_position_summary">Las esquinas usan un cuarto de círculo; los bordes, medio círculo.</string>
     <string name="stream_ps_dialog_title">Botón PS oculto</string>
+    <string name="stream_ps_size">Tamaño: %1$d dp</string>
+    <string name="stream_bitrate_auto">Bitrate · Automático</string>
+    <string name="preferences_bitrate_auto">Automático (%d)</string>
     <string name="stream_ps_enabled">Activado</string>
     <string name="stream_ps_position">Posición</string>
     <string name="preferences_hidden_ps_visibility_title">Visibilidad del botón PS oculto</string>

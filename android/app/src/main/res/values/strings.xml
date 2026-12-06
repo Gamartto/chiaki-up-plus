@@ -110,6 +110,8 @@
     <string name="preferences_hidden_ps_position_key">hidden_ps_position</string>
     <string name="stream_ps_button_label">PS</string>
     <string name="stream_ps_dialog_title">Hidden PS button</string>
+    <string name="stream_ps_size">Size: %1$d dp</string>
+    <string name="stream_bitrate_auto">Bitrate · Auto</string>
     <string name="stream_ps_enabled">Enabled</string>
     <string name="stream_ps_position">Position</string>
     <string name="preferences_hidden_ps_visibility_title">Hidden PS visibility</string>

@@ -19,8 +19,8 @@ def chiakiVersion = "$chiakiVersionMajor.$chiakiVersionMinor.$chiakiVersionPatch
 // and the release notes instead of being encoded in the tag.
 // The defaults apply to every build that is not a tag (local or CI) and must stay
 // at or above the last release, or Android refuses to install over it.
-def forkVersion = project.findProperty("forkVersion") ?: "1.6.0-dev"
-def forkVersionCode = (project.findProperty("forkVersionCode") ?: "10600") as Integer
+def forkVersion = project.findProperty("forkVersion") ?: "1.6.1-dev"
+def forkVersionCode = (project.findProperty("forkVersionCode") ?: "10601") as Integer
 println("Determined Chiaki Version: $chiakiVersion (fork $forkVersion)")
 
 android {

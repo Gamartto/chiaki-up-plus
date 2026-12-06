@@ -16,6 +16,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.gameblabla.chiaki.common.ext.cutoutInsets
+import com.gameblabla.chiaki.common.ext.cutoutAndBarInsets
+import androidx.core.view.ViewCompat
+import androidx.core.graphics.Insets
 import androidx.core.content.IntentCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -170,6 +174,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
 		adjustStreamViewAspect()
 
+		setupInsets()
 		setupHiddenPsHotspot()
 		binding.psButtonButton.setOnClickListener { showHiddenPsDialog() }
 		updateBitrateButton()
@@ -282,12 +287,38 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		dlg.show()
 	}
 
+	// The video fills the screen, cutout included. Everything meant to be read or
+	// touched stays clear of it.
+	private fun setupInsets()
+	{
+		ViewCompat.setOnApplyWindowInsetsListener(binding.overlay) { view, insets ->
+			val safe = insets.cutoutAndBarInsets()
+			view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+			insets
+		}
+		ViewCompat.setOnApplyWindowInsetsListener(binding.controlsContainer) { view, insets ->
+			val safe = insets.cutoutInsets()
+			view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+			if(safe != cutout)
+			{
+				cutout = safe
+				// Changes layout parameters, which has to wait for this pass to end.
+				view.post {
+					applyStatsPosition()
+					setupHiddenPsHotspot()
+				}
+			}
+			insets
+		}
+	}
+
 	// The hotspot is laid out by the view itself from the radius and position, so
 	// here it is only wired to the same tap the Start + Select combo produces.
 	private fun setupHiddenPsHotspot()
 	{
 		val preferences = Preferences(this)
 		val hotspot = binding.hiddenPsHotspot
+		hotspotFits = false
 		if(!preferences.hiddenPsEnabled)
 		{
 			hotspot.visibility = View.GONE
@@ -297,10 +328,11 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		// The view's own size is the truth when it is already laid out; the display
 		// metrics are the fallback for the first pass. They can differ in split
 		// screen or with insets.
-		val widthPx = if(binding.mainStreamLayout.width > 0) binding.mainStreamLayout.width.toFloat()
-			else resources.displayMetrics.widthPixels.toFloat()
-		val heightPx = if(binding.mainStreamLayout.height > 0) binding.mainStreamLayout.height.toFloat()
-			else resources.displayMetrics.heightPixels.toFloat()
+		val widthPx = (if(binding.mainStreamLayout.width > 0) binding.mainStreamLayout.width.toFloat()
+			else resources.displayMetrics.widthPixels.toFloat()) - cutout.left - cutout.right
+		val heightPx = (if(binding.mainStreamLayout.height > 0) binding.mainStreamLayout.height.toFloat()
+			else resources.displayMetrics.heightPixels.toFloat()) - cutout.top - cutout.bottom
+		(hotspot.layoutParams as? FrameLayout.LayoutParams)?.setMargins(cutout.left, cutout.top, cutout.right, cutout.bottom)
 		// The pad is inset from the edges, so a big hotspot could grow into it and
 		// steal its touches. The radius is capped by that free gap.
 		val freeGap = HiddenPsGeometry.maxRadiusPx(
@@ -315,6 +347,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			hotspot.visibility = View.GONE
 			return
 		}
+		hotspotFits = true
 		hotspot.radiusPx = minOf(requested, freeGap)
 		hotspot.position = when(preferences.hiddenPsPosition)
 		{
@@ -332,8 +365,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			else -> HiddenPsHotspotView.Visibility.NEVER
 		}
 		hotspot.onTrigger = { viewModel.session.input.sendPsTap() }
-		hotspot.visibility = View.VISIBLE
+		hotspot.visibility = if(overlayShown) View.GONE else View.VISIBLE
+		hotspot.requestLayout()
 	}
+
+	private var cutout = Insets.NONE
+	private var overlayShown = false
+	private var hotspotFits = false
 
 	private val hiddenPsPositions = arrayOf(
 		"top_left", "top_center", "top_right",
@@ -389,10 +427,29 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			setSelection(hiddenPsVisibilities.indexOf(preferences.hiddenPsVisibility).coerceAtLeast(0))
 			isEnabled = enabledSwitch.isChecked
 		}
+		val sizeLabel = TextView(this).apply {
+			text = getString(R.string.stream_ps_size, preferences.hiddenPsSize)
+			setPadding(0, padding / 2, 0, 0)
+		}
+		val sizeSlider = Slider(this).apply {
+			// Same range as the setting; a large radius is still capped by the room
+			// left beside the touchpad.
+			valueFrom = 48f
+			valueTo = 120f
+			stepSize = 1f
+			value = preferences.hiddenPsSize.toFloat()
+			isEnabled = enabledSwitch.isChecked
+			addOnChangeListener { _, value, _ ->
+				preferences.hiddenPsSize = value.toInt()
+				sizeLabel.text = getString(R.string.stream_ps_size, value.toInt())
+				setupHiddenPsHotspot()
+			}
+		}
 		enabledSwitch.setOnCheckedChangeListener { _, checked ->
 			preferences.hiddenPsEnabled = checked
 			spinner.isEnabled = checked
 			visibilitySpinner.isEnabled = checked
+			sizeSlider.isEnabled = checked
 			setupHiddenPsHotspot()
 		}
 
@@ -414,11 +471,14 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			addView(visibilitySpinner)
 			addView(positionLabel)
 			addView(spinner)
+			addView(sizeLabel)
+			addView(sizeSlider)
 		}
 
 		MaterialAlertDialogBuilder(this)
 			.setTitle(R.string.stream_ps_dialog_title)
-			.setView(container)
+			// Taller than a handheld in landscape.
+			.setView(android.widget.ScrollView(this).apply { addView(container) })
 			.setPositiveButton(android.R.string.ok) { _, _ -> }
 			.show()
 	}
@@ -429,7 +489,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	{
 		val mbps = currentBitrateMbps()
 		binding.bitrateButton.text = if(mbps <= 0)
-			getString(R.string.preferences_bitrate_title) + " · Auto"
+			getString(R.string.stream_bitrate_auto)
 		else
 			getString(R.string.preferences_bitrate_value_summary, mbps)
 	}
@@ -447,8 +507,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			// here silently rounded 43 up to 45 the moment the dialog was confirmed.
 			stepSize = 1f
 			val current = currentBitrateMbps()
-			value = if(current <= 0) 0f else current.toFloat().coerceIn(5f, 100f)
+			value = if(current <= 0) 0f else current.toFloat().coerceIn(2f, 100f)
 		}
+
+		// The setting allows more than the slider shows: OK on an untouched slider
+		// must not rewrite it.
+		val initial = slider.value
 
 		val valueLabel = TextView(this).apply {
 			textSize = 18f
@@ -457,7 +521,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			setPadding(0, (12 * density).toInt(), 0, (12 * density).toInt())
 		}
 		fun describe(mbps: Float) =
-			if(mbps <= 0f) getString(R.string.preferences_bitrate_title) + " · Auto"
+			if(mbps <= 0f) getString(R.string.stream_bitrate_auto)
 			else getString(R.string.preferences_bitrate_value_summary, mbps.toInt())
 		valueLabel.text = describe(slider.value)
 		slider.addOnChangeListener { _, value, _ -> valueLabel.text = describe(value) }
@@ -477,7 +541,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.setPositiveButton(android.R.string.ok) { _, _ ->
 				val mbps = slider.value.toInt()
 				val newValue = if(mbps <= 0) null else mbps * 1000
-				if(newValue != preferences.bitrate)
+				if(slider.value != initial && newValue != preferences.bitrate)
 				{
 					preferences.bitrate = newValue
 					// The overlay button is the only place the current value is
@@ -520,13 +584,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		if(viewModel.preferences.statsAtBottom)
 		{
 			lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-			lp.bottomMargin = bottomClearance
+			lp.bottomMargin = bottomClearance + cutout.bottom
 			lp.topMargin = 0
 		}
 		else
 		{
 			lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-			lp.topMargin = margin
+			lp.topMargin = margin + cutout.top
 			lp.bottomMargin = 0
 		}
 		binding.statsText.layoutParams = lp
@@ -690,6 +754,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private fun showOverlay()
 	{
+		overlayShown = true
 		// While the UI is up the hotspot steps aside: at the bottom it would sit on
 		// top of the overlay bar and steal touches from its switches.
 		if(Preferences(this).hiddenPsEnabled)
@@ -716,7 +781,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private fun hideOverlay()
 	{
-		if(Preferences(this).hiddenPsEnabled)
+		overlayShown = false
+		if(Preferences(this).hiddenPsEnabled && hotspotFits)
 			binding.hiddenPsHotspot.visibility = View.VISIBLE
 		binding.overlay.animate()
 			.alpha(0.0f)
