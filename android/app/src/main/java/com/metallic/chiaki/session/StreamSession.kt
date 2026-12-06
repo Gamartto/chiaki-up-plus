@@ -175,6 +175,7 @@ class StreamSession(
 				return
 			}
 			val surface = surface
+			fsrRenderer?.newStream()
 			if(surface != null)
 				session.setSurface(surface)
 			this.session = session
