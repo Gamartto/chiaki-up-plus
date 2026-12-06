@@ -209,6 +209,9 @@ class MainActivity : AppCompatActivity()
 	override fun onStop()
 	{
 		super.onStop()
+		// Rotating while auto-connect wakes the console: the new screen starts it again.
+		if(isChangingConfigurations && autoConnectWaking && wakeRetryRunnable != null)
+			autoConnectAttempted = false
 		stopWakeWait()
 		// Leaving the list cancels a pending automatic connection; a rotation does not,
 		// the new screen tries again.
@@ -470,6 +473,8 @@ class MainActivity : AppCompatActivity()
 			registered.find { it.registeredHost?.id == preferences.autoConnectHostId } ?: return
 		autoConnectAttempted = true
 		connectWithWake(target)
+		// True only while the console is being woken for this automatic connection.
+		autoConnectWaking = wakeRetryRunnable != null
 	}
 
 	private fun connectTo(host: DisplayHost)
@@ -530,8 +535,12 @@ class MainActivity : AppCompatActivity()
 		handler.postDelayed(tick, AUTO_CONNECT_POLL_S * 1000L)
 	}
 
+	// The wake countdown under way belongs to an automatic connection.
+	private var autoConnectWaking = false
+
 	private fun stopWakeWait()
 	{
+		autoConnectWaking = false
 		wakeRetryRunnable?.let { handler.removeCallbacks(it) }
 		wakeRetryRunnable = null
 		binding.autoConnectStatus.visibility = View.GONE

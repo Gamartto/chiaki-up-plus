@@ -185,6 +185,7 @@ static void receive_packet(ChiakiVideoReceiver *video_receiver, ChiakiTakionAVPa
 		read_stream_header(video_receiver, profile);
 		if(video_receiver->session->video_sample_cb)
 			video_receiver->session->video_sample_cb(profile->header, profile->header_sz, video_receiver->session->video_sample_cb_user);
+		video_receiver->header_resend = false; // just sent
 	}
 
 	// next frame?
