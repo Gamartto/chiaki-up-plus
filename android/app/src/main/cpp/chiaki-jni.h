@@ -16,6 +16,11 @@
 // made the call; only a thread attached here may be detached again.
 JNIEnv *attach_thread_jni(bool *attached);
 void detach_thread_jni(bool attached);
+/**
+ * After a call into Kotlin from a native thread: a thrown exception would still be
+ * pending at detach and kill the process, so log and clear it.
+ */
+void clear_jni_exception(JNIEnv *env);
 jobject jnistr_from_ascii(JNIEnv *env, const char *str);
 
 extern JavaVM *global_vm;

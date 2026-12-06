@@ -579,6 +579,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private fun startStatsPolling()
 	{
+		// Counters of a new session (bitrate change, reconnect) start again from zero.
+		statsLastSample = 0L
 		statsHandler.removeCallbacks(statsRunnable)
 		statsHandler.post(statsRunnable)
 	}

@@ -229,7 +229,9 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_run(ChiakiStreamConnectio
 
 	err = chiaki_cond_timedwait_pred(&stream_connection->state_cond, &stream_connection->state_mutex, EXPECT_TIMEOUT_MS, state_finished_cond_check, stream_connection);
 	assert(err == CHIAKI_ERR_SUCCESS || err == CHIAKI_ERR_TIMEOUT);
-	CHECK_STOP(close_takion);
+	// Congestion control is running from here on: stopping must stop it too, or its
+	// thread keeps reading this stack frame and sending on a closed Takion.
+	CHECK_STOP(err_congestion_control);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		CHIAKI_LOGE(session->log, "StreamConnection Takion connect failed");
@@ -707,6 +709,18 @@ static bool pb_decode_resolution(pb_istream_t *stream, const pb_field_t *field, 
 	return true;
 }
 
+// Headers decoded for a streaminfo that is not used after all (the video receiver takes
+// them only on success).
+static void free_video_profiles(DecodeResolutionsContext *ctx)
+{
+	for(size_t i=0; i<ctx->video_profiles_count; i++)
+	{
+		free(ctx->video_profiles[i].header);
+		ctx->video_profiles[i].header = NULL;
+	}
+	ctx->video_profiles_count = 0;
+}
+
 static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size)
 {
 	tkproto_TakionMessage msg;
@@ -729,11 +743,13 @@ static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnecti
 	if(!r)
 	{
 		CHIAKI_LOGE(stream_connection->log, "StreamConnection failed to decode data protobuf");
+		free_video_profiles(&decode_resolutions_context);
 		return;
 	}
 
 	if(msg.type != tkproto_TakionMessage_PayloadType_STREAMINFO || !msg.has_stream_info_payload)
 	{
+		free_video_profiles(&decode_resolutions_context);
 		if(msg.type == tkproto_TakionMessage_PayloadType_DISCONNECT)
 		{
 			stream_connection_takion_data_handle_disconnect(stream_connection, buf, buf_size);
@@ -751,6 +767,7 @@ static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnecti
 	if(audio_header_buf.size != CHIAKI_AUDIO_HEADER_SIZE)
 	{
 		CHIAKI_LOGE(stream_connection->log, "StreamConnection received invalid audio header in streaminfo");
+		free_video_profiles(&decode_resolutions_context);
 		goto error;
 	}
 

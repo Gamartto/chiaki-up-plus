@@ -48,13 +48,17 @@ class RegistExecuteActivity: AppCompatActivity()
 		binding.logTextView.setHorizontallyScrolling(true)
 		binding.logTextView.movementMethod = ScrollingMovementMethod()
 		viewModel.logText.observe(this, Observer {
-			val textLayout = binding.logTextView.layout ?: return@Observer
-			val lineCount = textLayout.lineCount
-			if(lineCount < 1)
-				return@Observer
+			// Text first (it used to be dropped until the first layout pass), then scroll
+			// to the end once it is laid out.
 			binding.logTextView.text = it
-			val scrollY = textLayout.getLineBottom(lineCount - 1) - binding.logTextView.height + binding.logTextView.paddingTop + binding.logTextView.paddingBottom
-			binding.logTextView.scrollTo(0, max(scrollY, 0))
+			binding.logTextView.post {
+				val textLayout = binding.logTextView.layout ?: return@post
+				val lineCount = textLayout.lineCount
+				if(lineCount < 1)
+					return@post
+				val scrollY = textLayout.getLineBottom(lineCount - 1) - binding.logTextView.height + binding.logTextView.paddingTop + binding.logTextView.paddingBottom
+				binding.logTextView.scrollTo(0, max(scrollY, 0))
+			}
 		})
 
 		viewModel.state.observe(this, Observer {
@@ -71,9 +75,12 @@ class RegistExecuteActivity: AppCompatActivity()
 				{
 					binding.infoTextView.visibility = View.VISIBLE
 					binding.infoTextView.setText(R.string.regist_info_success)
-					setResult(RESULT_OK)
+					// A duplicate only counts once overwritten (which ends in SUCCESSFUL);
+					// discarding it is not a registration.
 					if(it == RegistExecuteViewModel.State.SUCCESSFUL_DUPLICATE)
 						showDuplicateDialog()
+					else
+						setResult(RESULT_OK)
 				}
 				RegistExecuteViewModel.State.STOPPED ->
 				{

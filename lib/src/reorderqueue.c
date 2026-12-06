@@ -155,8 +155,11 @@ CHIAKI_EXPORT bool chiaki_reorder_queue_peek(ChiakiReorderQueue *queue, uint64_t
 	if(!entry->set)
 		return false;
 
-	*seq_num = seq_num_val;
-	*user = entry->user;
+	// Either may be NULL (Takion only wants the packet when re-checking MACs).
+	if(seq_num)
+		*seq_num = seq_num_val;
+	if(user)
+		*user = entry->user;
 	return true;
 }
 
@@ -172,6 +175,9 @@ CHIAKI_EXPORT void chiaki_reorder_queue_drop(ChiakiReorderQueue *queue, uint64_t
 
 	if(queue->drop_cb)
 		queue->drop_cb(seq_num, entry->user, queue->drop_cb_user);
+	// drop_cb freed it: a later pull or fini must not see it again.
+	entry->set = false;
+	entry->user = NULL;
 
 	// reduce count if necessary
 	if(index == queue->count - 1)

@@ -4,6 +4,8 @@
 
 #include <chiaki/reorderqueue.h>
 
+#include <stdlib.h>
+
 #define DROP_RECORD_MAX 16
 
 typedef struct drop_record_t
@@ -172,10 +174,60 @@ static MunitResult test_reorder_queue_16(const MunitParameter params[], void *te
 }
 
 
+static int drop_count;
+static void drop_free(uint64_t seq_num, void *elem_user, void *cb_user)
+{
+	drop_count++;
+	free(elem_user);
+}
+
+// A dropped entry is gone: pulling past it or fini must not free it again (ASan would
+// report a double free), and peek accepts NULL for the parts it should not return.
+static MunitResult test_reorder_queue_drop_then_pull(const MunitParameter params[], void *test_user)
+{
+	ChiakiReorderQueue queue;
+	munit_assert_int(chiaki_reorder_queue_init_32(&queue, 4, 100), ==, CHIAKI_ERR_SUCCESS);
+	chiaki_reorder_queue_set_drop_cb(&queue, drop_free, NULL);
+	drop_count = 0;
+
+	chiaki_reorder_queue_push(&queue, 101, malloc(8)); // 100 is missing
+	void *user = NULL;
+	munit_assert_true(chiaki_reorder_queue_peek(&queue, 1, NULL, &user));
+	munit_assert_not_null(user);
+	uint64_t seq = 0;
+	munit_assert_true(chiaki_reorder_queue_peek(&queue, 1, &seq, NULL));
+	munit_assert_uint64(seq, ==, 101);
+
+	chiaki_reorder_queue_drop(&queue, 1);
+	munit_assert_int(drop_count, ==, 1);
+	munit_assert_false(chiaki_reorder_queue_peek(&queue, 1, NULL, &user));
+
+	chiaki_reorder_queue_push(&queue, 100, malloc(8));
+	int pulled = 0;
+	while(chiaki_reorder_queue_pull(&queue, &seq, &user))
+	{
+		munit_assert_uint64(seq, ==, 100);
+		free(user);
+		pulled++;
+	}
+	munit_assert_int(pulled, ==, 1);
+	chiaki_reorder_queue_fini(&queue);
+	munit_assert_int(drop_count, ==, 1);
+	return MUNIT_OK;
+}
+
 MunitTest tests_reorder_queue[] = {
 	{
 		"/reorder_queue_16",
 		test_reorder_queue_16,
+		NULL,
+		NULL,
+		MUNIT_TEST_OPTION_NONE,
+		NULL
+	},
+	{
+		"/drop_then_pull",
+		test_reorder_queue_drop_then_pull,
 		NULL,
 		NULL,
 		MUNIT_TEST_OPTION_NONE,

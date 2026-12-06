@@ -83,7 +83,8 @@ class ButtonView @JvmOverloads constructor(
 					return false
 				buttonPressed = true
 			}
-			MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+			// CANCEL: the system took the touch (e.g. a navigation gesture): let go too.
+			MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
 				buttonPressed = false
 			}
 		}
