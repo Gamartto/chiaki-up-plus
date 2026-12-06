@@ -117,6 +117,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.subscribe { viewModel.input.touchMappingState = it }
 			.addTo(controlsDisposable)
 		binding.touchMappingButton.setOnClickListener { showTouchMappingDialog() }
+		binding.streamMenuCloseButton.setOnClickListener { hideOverlay() }
 		applyTouchMapping()
 
 		viewModel.touchpadOnlyEnabled.observe(this, Observer {

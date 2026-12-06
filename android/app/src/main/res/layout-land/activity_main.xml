@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    android:id="@+id/rootLayout"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false">
+
+
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/appBarLayout"
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:background="@color/background"
+        app:elevation="0dp">
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:background="@color/background"
+            android:theme="@style/AppTheme.Toolbar">
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:text="@string/title_main"
+                android:textColor="@color/on_surface"
+                android:textStyle="bold"
+                android:textSize="20sp" />
+
+        </com.google.android.material.appbar.MaterialToolbar>
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/autoConnectCheckBox"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:text="@string/autoconnect_enabled"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/autoConnectStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="96dp"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:background="#CC000000"
+        android:textColor="#FFFFFFFF"
+        android:textSize="16sp"
+        android:visibility="gone" />
+
+	<!-- Landscape: consoles on the left, the selected one on the right (hybrid layout). -->
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:orientation="horizontal"
+		android:paddingEnd="16dp"
+		android:paddingBottom="16dp"
+		app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+		<androidx.recyclerview.widget.RecyclerView
+			android:id="@+id/hostsRecyclerView"
+			android:layout_width="320dp"
+			android:layout_height="match_parent"
+			android:clipToPadding="false"
+			android:paddingBottom="96dp"
+			android:clipChildren="false"/>
+
+		<include
+			android:id="@+id/hostDetail"
+			layout="@layout/view_host_detail"
+			android:layout_width="0dp"
+			android:layout_height="match_parent"
+			android:layout_weight="1"
+			android:layout_marginTop="10dp"
+			android:layout_marginStart="4dp"
+			android:visibility="gone" />
+	</LinearLayout>
+
+
+    <LinearLayout
+        android:id="@+id/emptyInfoLayout"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+        <ImageView
+            android:id="@+id/emptyInfoImageView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/ic_discover_off"
+            app:layout_constraintLeft_toLeftOf="parent"
+            app:layout_constraintRight_toRightOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toTopOf="@id/emptyInfoTextView"
+            app:layout_constraintVertical_chainStyle="packed"
+            android:alpha="0.5"/>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/emptyInfoTextView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="sans-serif-condensed"
+            android:text="@string/display_hosts_empty_discovery_off_info"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintLeft_toLeftOf="parent"
+            app:layout_constraintRight_toRightOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/emptyInfoImageView"
+            android:gravity="center_horizontal"
+            android:maxWidth="300dp"/>
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/floatingActionButtonDialBackground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#44000000"
+        android:visibility="gone"
+        android:clickable="true"
+        app:layout_behavior="com.gameblabla.chiaki.main.FloatingActionButtonBackgroundBehavior"/>
+
+    <LinearLayout
+        android:id="@+id/floatingActionButtonDial"
+        android:layout_gravity="top|end"
+        android:visibility="invisible"
+        app:layout_anchor="@id/floatingActionButton"
+        app:layout_anchorGravity="top|end"
+        android:orientation="vertical"
+        android:layout_marginRight="20dp"
+        android:layout_height="wrap_content"
+        android:layout_width="wrap_content"
+        app:layout_behavior="com.gameblabla.chiaki.main.FloatingActionButtonSpeedDialBehavior"
+        android:gravity="right"
+        android:clipChildren="false">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/registerLabelButton"
+                style="@style/AppTheme.FloatingActionButtonSpeedDial"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:text="@string/action_register"
+                android:textStyle="bold"
+                app:rippleColor="@color/floating_action_button_speed_dial_tint"
+                app:cornerRadius="8dp" />
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/registerButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:src="@drawable/ic_register"
+                app:fabSize="mini"
+                style="@style/AppTheme.FloatingActionButtonSpeedDial" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="16dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/addManualLabelButton"
+                style="@style/AppTheme.FloatingActionButtonSpeedDial"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:text="@string/action_add_manual"
+                android:textStyle="bold"
+                app:rippleColor="@color/floating_action_button_speed_dial_tint"
+                app:cornerRadius="8dp" />
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/addManualButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:src="@drawable/ic_add"
+                app:fabSize="mini"
+                style="@style/AppTheme.FloatingActionButtonSpeedDial" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/floatingActionButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:srcCompat="@drawable/selector_add_fab"
+        android:layout_margin="16dp"
+        android:layout_gravity="bottom|start"
+        app:fabSize="normal" />
+
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

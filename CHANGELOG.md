@@ -26,6 +26,15 @@ each entry says which upstream release it was rebased on.
   a button for a two-finger tap. Several profiles; the one in use can also be changed
   from the stream menu ("Touch map"). Touches outside the zones still reach the
   touchpad. Changes apply immediately, no new stream needed.
+- **New look**: dark, console-like hybrid style across the app — one light-blue
+  accent, rounded cards and pill buttons. In landscape the console screen shows the
+  list on the left and the selected console on the right, with what connecting will
+  use (video, codec, HDR, lost-frame mode) and Connect / Options buttons; a tap on the
+  selected console also connects, and with a gamepad Start connects and Y opens its
+  options. The stream menu is now a panel on the right with a close button. Portrait
+  keeps the single list, where a tap connects as before.
+- Fixed the console menu: Auto-connect, Edit and Delete each ran a different action
+  (Edit deleted the console).
 
 ## 1.6.2
 

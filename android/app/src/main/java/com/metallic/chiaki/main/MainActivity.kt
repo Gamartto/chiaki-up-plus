@@ -6,6 +6,7 @@ import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -49,6 +50,11 @@ class MainActivity : AppCompatActivity()
 	private var autoConnectRunnable: Runnable? = null
 	private var discoveryWaitOver = false
 	private var hostsCache: List<DisplayHost> = listOf()
+	private lateinit var hostsAdapter: DisplayHostRecyclerViewAdapter
+
+	// Landscape shows the selected console in a pane next to the list.
+	private val twoPane get() = binding.hostDetail != null
+	private var selectedKey: String? = null
 
 	companion object
 	{
@@ -56,6 +62,7 @@ class MainActivity : AppCompatActivity()
 		private const val AUTO_CONNECT_POLL_S = 2
 		private const val AUTO_CONNECT_DISCOVERY_MS = 2000L
 		private const val STATE_AUTO_CONNECT_ATTEMPTED = "auto_connect_attempted"
+		private const val STATE_SELECTED_HOST = "selected_host"
 	}
 
 	// Extension for dp conversion
@@ -126,7 +133,16 @@ class MainActivity : AppCompatActivity()
 			Preferences(this).autoConnectEnabled = checked
 		}
 
-		val recyclerViewAdapter = DisplayHostRecyclerViewAdapter(this::hostTriggered, this::wakeupHost, this::editHost, this::deleteHost, this::setAutoConnectHost)
+		// Named: the positional order used to hand Edit to auto-connect, Delete to Edit and
+		// auto-connect to Delete.
+		val recyclerViewAdapter = DisplayHostRecyclerViewAdapter(
+			clickCallback = this::hostClicked,
+			wakeupCallback = this::wakeupHost,
+			autoConnectCallback = this::setAutoConnectHost,
+			editCallback = this::editHost,
+			deleteCallback = this::deleteHost)
+		hostsAdapter = recyclerViewAdapter
+		selectedKey = savedInstanceState?.getString(STATE_SELECTED_HOST)
 		binding.hostsRecyclerView.adapter = recyclerViewAdapter
 		binding.hostsRecyclerView.layoutManager = LinearLayoutManager(this)
 		viewModel.displayHosts.observe(this, Observer {
@@ -137,8 +153,14 @@ class MainActivity : AppCompatActivity()
 			if(top)
 				binding.hostsRecyclerView.scrollToPosition(0)
 			updateEmptyInfo()
+			updateDetail()
 			maybeAutoConnect(it)
 		})
+
+		binding.hostDetail?.let { detail ->
+			detail.detailConnectButton.setOnClickListener { selectedHost()?.let { hostTriggered(it) } }
+			detail.detailOptionsButton.setOnClickListener { v -> selectedHost()?.let { hostsAdapter.showMenu(v, it) } }
+		}
 
 		viewModel.discoveryActive.observe(this, Observer { active ->
 			discoveryMenuItem?.let { updateDiscoveryMenuItem(it, active) }
@@ -194,6 +216,40 @@ class MainActivity : AppCompatActivity()
 	{
 		super.onSaveInstanceState(outState)
 		outState.putBoolean(STATE_AUTO_CONNECT_ATTEMPTED, autoConnectAttempted)
+		outState.putString(STATE_SELECTED_HOST, selectedKey)
+	}
+
+	override fun onResume()
+	{
+		super.onResume()
+		// Back from Settings: the detail pane shows the video settings.
+		if(::hostsAdapter.isInitialized)
+			updateDetail()
+	}
+
+	// Gamepad shortcuts for the selected console in landscape: Start connects, Y opens
+	// its options. A works through focus like any click.
+	override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean
+	{
+		val detail = binding.hostDetail
+		val host = selectedHost()
+		if(detail != null && host != null)
+		{
+			when(keyCode)
+			{
+				KeyEvent.KEYCODE_BUTTON_START ->
+				{
+					hostTriggered(host)
+					return true
+				}
+				KeyEvent.KEYCODE_BUTTON_Y ->
+				{
+					hostsAdapter.showMenu(detail.detailOptionsButton, host)
+					return true
+				}
+			}
+		}
+		return super.onKeyUp(keyCode, event)
 	}
 
 	override fun onCreateOptionsMenu(menu: Menu): Boolean
@@ -245,6 +301,69 @@ class MainActivity : AppCompatActivity()
 			it.putRevealExtra(binding.registerButton, binding.rootLayout)
 			startActivity(it, ActivityOptions.makeSceneTransitionAnimation(this).toBundle())
 		}
+	}
+
+	private fun selectedHost(): DisplayHost? =
+		hostsCache.firstOrNull { DisplayHostRecyclerViewAdapter.selectionKey(it) == selectedKey }
+
+	/**
+	 * In landscape the first tap selects the console and a tap on the selected one (or
+	 * Connect) connects; in portrait a tap connects, as before.
+	 */
+	private fun hostClicked(host: DisplayHost)
+	{
+		if(!twoPane)
+		{
+			hostTriggered(host)
+			return
+		}
+		val key = DisplayHostRecyclerViewAdapter.selectionKey(host)
+		if(key == selectedKey)
+			hostTriggered(host)
+		else
+		{
+			selectedKey = key
+			updateDetail()
+		}
+	}
+
+	/** Fills the detail pane with the selected console, or the first one. */
+	private fun updateDetail()
+	{
+		val detail = binding.hostDetail ?: return
+		val host = selectedHost() ?: hostsCache.firstOrNull()
+		selectedKey = host?.let { DisplayHostRecyclerViewAdapter.selectionKey(it) }
+		hostsAdapter.selectedKey = selectedKey
+		detail.root.visibility = if(host == null) View.GONE else View.VISIBLE
+		if(host == null)
+			return
+		detail.detailNameTextView.text = host.name ?: host.host
+		val state = getString(when
+		{
+			host.isRegistered -> R.string.host_detail_registered
+			host is ManualDisplayHost -> R.string.host_detail_manual
+			else -> R.string.host_detail_unregistered
+		})
+		detail.detailInfoTextView.text = "${host.host} · $state"
+		val app = DisplayHostRecyclerViewAdapter.appInfo(this, host)
+		detail.detailAppTextView.text = app
+		detail.detailAppTextView.visibility = if(app.isEmpty()) View.GONE else View.VISIBLE
+		detail.detailConsoleImageView.setImageResource(DisplayHostRecyclerViewAdapter.consoleIcon(host))
+
+		// What connecting will use: the same preferences the stream reads.
+		val preferences = Preferences(this)
+		detail.detailVideoTextView.text = getString(R.string.host_detail_video_value,
+			getString(preferences.resolution.title), getString(preferences.fps.title))
+		val codec = getString(preferences.codec.title)
+		detail.detailCodecTextView.text = if(host.isPS5 && preferences.hdrMode != HdrMode.OFF)
+			getString(R.string.host_detail_hdr_suffix, codec) else codec
+		detail.detailLossTextView.setText(when(preferences.videoLossMode)
+		{
+			"show" -> R.string.video_loss_mode_short_show
+			"freeze" -> R.string.video_loss_mode_short_freeze
+			else -> R.string.video_loss_mode_short_repair
+		})
+		detail.detailOptionsButton.visibility = if(hostsAdapter.hasMenu(host)) View.VISIBLE else View.GONE
 	}
 
 	private fun hostTriggered(host: DisplayHost)

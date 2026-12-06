@@ -15,11 +15,11 @@
             android:id="@+id/titleTextView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:fontFamily="sans-serif-condensed"
+            android:layout_gravity="start|center_vertical"
             android:text="@string/title_settings"
-            android:textColor="?attr/colorOnPrimary"
-            android:textSize="20dp"/>
+            android:textColor="@color/on_surface"
+            android:textStyle="bold"
+            android:textSize="20sp"/>
     </com.google.android.material.appbar.MaterialToolbar>
 
     <FrameLayout
