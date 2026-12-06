@@ -3,9 +3,17 @@
 package com.gameblabla.chiaki.common.ext
 
 import android.view.View
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+
+/** The areas a view in a full screen activity has to stay clear of. */
+fun WindowInsetsCompat.cutoutInsets() = getInsets(WindowInsetsCompat.Type.displayCutout())
+
+/** Cutout plus system bars, also while they are on their way in or out. */
+fun WindowInsetsCompat.cutoutAndBarInsets() = Insets.max(cutoutInsets(),
+		getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars()))
 
 /**
  * Android 15 and later draw every app edge to edge. This keeps a whole screen clear

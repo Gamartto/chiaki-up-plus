@@ -53,6 +53,10 @@ CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receive
 	video_receiver->refs_missing = 0;
 	video_receiver->refs_recovered = 0;
 	video_receiver->packets_late = 0;
+	memset(&video_receiver->debug, 0, sizeof(video_receiver->debug));
+	ChiakiErrorCode err = chiaki_mutex_init(&video_receiver->debug_mutex, false);
+	if(err != CHIAKI_ERR_SUCCESS)
+		CHIAKI_LOGE(video_receiver->log, "Failed to init the diagnostics mutex");
 	chiaki_bitstream_init(&video_receiver->bitstream, video_receiver->log, false);
 	chiaki_reference_frames_reset(&video_receiver->references);
 
@@ -65,6 +69,7 @@ CHIAKI_EXPORT void chiaki_video_receiver_fini(ChiakiVideoReceiver *video_receive
 	for(size_t i=0; i<video_receiver->profiles_count; i++)
 		free(video_receiver->profiles[i].header);
 	chiaki_frame_processor_fini(&video_receiver->frame_processor);
+	chiaki_mutex_fini(&video_receiver->debug_mutex);
 }
 
 CHIAKI_EXPORT void chiaki_video_receiver_stream_info(ChiakiVideoReceiver *video_receiver, ChiakiVideoProfile *profiles, size_t profiles_count)
@@ -136,7 +141,7 @@ static void picture_damaged(ChiakiVideoReceiver *video_receiver)
 	request_keyframe_if_due(video_receiver);
 }
 
-CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_receiver, ChiakiTakionAVPacket *packet)
+static void receive_packet(ChiakiVideoReceiver *video_receiver, ChiakiTakionAVPacket *packet)
 {
 	if(video_receiver->artificial_loss_every > 0)
 	{
@@ -222,6 +227,33 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 	}
 }
 
+// The counters belong to the receiving thread. Others read a copy, so that the
+// lock is never held while a frame is on its way into the decoder.
+static void publish_debug(ChiakiVideoReceiver *video_receiver)
+{
+	ChiakiVideoReceiverDebug debug = {
+		.idr_requests = video_receiver->idr_requests,
+		.fec_failures = video_receiver->fec_failures,
+		.frame_gaps = video_receiver->frame_gaps,
+		.last_recovery_ms = video_receiver->last_recovery_ms,
+		.keyframes_seen = video_receiver->keyframes_seen,
+		.idr_recovered = video_receiver->idr_recovered,
+		.waiting_for_idr = video_receiver->waiting_for_idr,
+		.frames_held = video_receiver->frames_held,
+		.refs_missing = video_receiver->refs_missing,
+		.refs_recovered = video_receiver->refs_recovered,
+		.packets_late = video_receiver->packets_late
+	};
+	chiaki_mutex_lock(&video_receiver->debug_mutex);
+	video_receiver->debug = debug;
+	chiaki_mutex_unlock(&video_receiver->debug_mutex);
+}
+
+CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_receiver, ChiakiTakionAVPacket *packet)
+{
+	receive_packet(video_receiver, packet);
+	publish_debug(video_receiver);
+}
 
 // A keyframe is the only thing that repairs the picture, and "the next frame decoded
 // fine" is not one: a delta frame can be complete per FEC and still lean on data
@@ -328,7 +360,11 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 		request_keyframe_if_due(video_receiver);
 
 	if(!keyframe && !chiaki_loss_recovery_should_present(&video_receiver->recovery, video_receiver->loss_mode, now))
+	{
+		// The decoder never gets it, so the console must not build on it either.
+		succ = false;
 		video_receiver->frames_held++;
+	}
 	else if(video_receiver->session->video_sample_cb)
 	{
 		bool cb_succ = video_receiver->session->video_sample_cb(frame, frame_size, video_receiver->session->video_sample_cb_user);
@@ -352,15 +388,7 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 
 CHIAKI_EXPORT void chiaki_video_receiver_get_debug(ChiakiVideoReceiver *video_receiver, ChiakiVideoReceiverDebug *debug)
 {
-	debug->idr_requests = video_receiver->idr_requests;
-	debug->fec_failures = video_receiver->fec_failures;
-	debug->frame_gaps = video_receiver->frame_gaps;
-	debug->last_recovery_ms = video_receiver->last_recovery_ms;
-	debug->keyframes_seen = video_receiver->keyframes_seen;
-	debug->idr_recovered = video_receiver->idr_recovered;
-	debug->waiting_for_idr = video_receiver->waiting_for_idr;
-	debug->frames_held = video_receiver->frames_held;
-	debug->refs_missing = video_receiver->refs_missing;
-	debug->refs_recovered = video_receiver->refs_recovered;
-	debug->packets_late = video_receiver->packets_late;
+	chiaki_mutex_lock(&video_receiver->debug_mutex);
+	*debug = video_receiver->debug;
+	chiaki_mutex_unlock(&video_receiver->debug_mutex);
 }

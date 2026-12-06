@@ -85,6 +85,9 @@
     <string name="preferences_hidden_ps_position_title">Posición del botón PS oculto</string>
     <string name="preferences_hidden_ps_position_summary">Las esquinas usan un cuarto de círculo; los bordes, medio círculo.</string>
     <string name="stream_ps_dialog_title">Botón PS oculto</string>
+    <string name="stream_ps_size">Tamaño: %1$d dp</string>
+    <string name="stream_bitrate_auto">Bitrate · Automático</string>
+    <string name="preferences_bitrate_auto">Automático (%d)</string>
     <string name="stream_ps_enabled">Activado</string>
     <string name="stream_ps_position">Posición</string>
     <string name="preferences_hidden_ps_visibility_title">Visibilidad del botón PS oculto</string>
@@ -159,4 +162,6 @@
         <item>Siempre</item>
         <item>Mientras lo presionas</item>
     </string-array>
+    <string name="preferences_disclaimer_title">Aviso legal</string>
+    <string name="preferences_disclaimer_summary">Proyecto personal entregado AS IS, sin garantía ni soporte. Cliente no oficial, sin relación con Sony Interactive Entertainment. Según los Terms of Service de PlayStation, usar software no autorizado para acceder a sus servicios no está permitido y puede causar la suspensión de tu cuenta o consola. Úsalo bajo tu propio riesgo.</string>
 </resources>

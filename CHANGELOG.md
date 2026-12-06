@@ -3,6 +3,18 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## 1.6.1
+
+- Added an AS-IS, no-support disclaimer to the README, Settings and release notes.
+- In a stream, the overlay, touch controls, statistics and hidden PS button stay clear
+  of the camera cutout; the video still uses the whole screen.
+- Confirming the bitrate dialog without moving the slider no longer changes the
+  setting (2 Mbps became 5, anything above 100 became 100).
+- Freeze mode tells the console about the frames it held back.
+- The hidden PS button size can be changed from the stream overlay.
+- The diagnostics counters are read consistently.
+- A few missing Spanish texts.
+
 ## 1.6.0
 
 - **Requires Android 13 or later.** Built for Android 16 (targetSdk 36).
