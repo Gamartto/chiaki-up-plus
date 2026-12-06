@@ -11,8 +11,8 @@
         <item name="colorOnBackground">@color/on_surface</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="android:windowBackground">@color/background</item>
-        <item name="android:textColorPrimary">@color/on_surface</item>
-        <item name="android:textColorSecondary">@color/on_surface_muted</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="shapeAppearanceSmallComponent">@style/AppTheme.Shape.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/AppTheme.Shape.Medium</item>
         <item name="materialButtonStyle">@style/AppTheme.Button</item>
@@ -64,6 +64,9 @@
 		<item name="android:background">@drawable/bg_stream_menu_row</item>
 		<item name="android:textColor">@color/on_surface</item>
 		<item name="android:textSize">15sp</item>
+		<item name="useMaterialThemeColors">false</item>
+		<item name="trackTint">@color/stream_switch_track</item>
+		<item name="thumbTint">@color/stream_switch_thumb</item>
 	</style>
 
 	<style name="StreamMenu.Button" parent="Widget.MaterialComponents.Button.OutlinedButton">

@@ -118,6 +118,10 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.addTo(controlsDisposable)
 		binding.touchMappingButton.setOnClickListener { showTouchMappingDialog() }
 		binding.streamMenuCloseButton.setOnClickListener { hideOverlay() }
+		// The menu closes on its own after a while; using it (scrolling on a short
+		// screen included) starts that wait again.
+		binding.streamMenuPanel.setOnScrollChangeListener { _, _, _, _, _ -> postponeOverlayHide() }
+		binding.streamMenuPanel.setOnTouchListener { _, _ -> postponeOverlayHide(); false }
 		applyTouchMapping()
 
 		viewModel.touchpadOnlyEnabled.observe(this, Observer {
@@ -585,7 +589,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	}
 
 	// Top by default, bottom when the user asks for it. The bottom variant keeps
-	// clear of the overlay bar.
+	// clear of the on-screen controls along the bottom edge.
 	private fun applyStatsPosition()
 	{
 		val lp = binding.statsText.layoutParams as? FrameLayout.LayoutParams ?: return
@@ -816,7 +820,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	{
 		overlayShown = true
 		// While the UI is up the hotspot steps aside: at the bottom it would sit on
-		// top of the overlay bar and steal touches from its switches.
+		// top of the menu panel and steal touches from its switches.
 		if(Preferences(this).hiddenPsEnabled)
 			binding.hiddenPsHotspot.visibility = View.GONE
 		binding.overlay.isVisible = true
@@ -835,6 +839,14 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		// Hiding the system UI does not always deliver the visibility callback
 		// that used to be the only thing closing this bar, so it could stay on
 		// screen over the game. Close it on our own clock as well.
+		uiVisibilityHandler.removeCallbacks(hideOverlayRunnable)
+		uiVisibilityHandler.postDelayed(hideOverlayRunnable, HIDE_UI_TIMEOUT_MS + 1200L)
+	}
+
+	private fun postponeOverlayHide()
+	{
+		if(!overlayShown)
+			return
 		uiVisibilityHandler.removeCallbacks(hideOverlayRunnable)
 		uiVisibilityHandler.postDelayed(hideOverlayRunnable, HIDE_UI_TIMEOUT_MS + 1200L)
 	}

@@ -137,8 +137,15 @@ class DisplayHostRecyclerViewAdapter(
 
 	companion object
 	{
-		/** Stable identity of a console across discovery updates. */
-		fun selectionKey(host: DisplayHost): String = host.id ?: ("addr:" + host.host)
+		/**
+		 * Stable identity of a list entry across discovery updates. By entry, not by
+		 * console: two manual entries (e.g. LAN and WAN) for one console stay apart.
+		 */
+		fun selectionKey(host: DisplayHost): String = when(host)
+		{
+			is ManualDisplayHost -> "manual:" + host.manualHost.id
+			is DiscoveredDisplayHost -> "disc:" + (host.discoveredHost.hostId ?: host.discoveredHost.hostAddr ?: "")
+		}
 
 		fun consoleIcon(host: DisplayHost): Int = when
 		{

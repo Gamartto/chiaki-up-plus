@@ -157,6 +157,17 @@ class MainActivity : AppCompatActivity()
 			maybeAutoConnect(it)
 		})
 
+		// Landscape is edge to edge: keep both panes clear of a side navigation bar or a
+		// cutout, on top of their own margins.
+		binding.contentPane?.let { pane ->
+			val base = (16 * resources.displayMetrics.density).toInt()
+			ViewCompat.setOnApplyWindowInsetsListener(pane) { v, insets ->
+				val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+				v.setPadding(safe.left, 0, safe.right + base, safe.bottom + base)
+				insets
+			}
+		}
+
 		binding.hostDetail?.let { detail ->
 			detail.detailConnectButton.setOnClickListener { selectedHost()?.let { hostTriggered(it) } }
 			detail.detailOptionsButton.setOnClickListener { v -> selectedHost()?.let { hostsAdapter.showMenu(v, it) } }
@@ -303,8 +314,14 @@ class MainActivity : AppCompatActivity()
 		}
 	}
 
+	/**
+	 * The console in the detail pane: the one the user picked, or the first one while
+	 * nothing is picked or it is briefly missing from discovery. The pick itself is kept,
+	 * so it comes back when the console does.
+	 */
 	private fun selectedHost(): DisplayHost? =
 		hostsCache.firstOrNull { DisplayHostRecyclerViewAdapter.selectionKey(it) == selectedKey }
+			?: hostsCache.firstOrNull()
 
 	/**
 	 * In landscape the first tap selects the console and a tap on the selected one (or
@@ -318,6 +335,7 @@ class MainActivity : AppCompatActivity()
 			return
 		}
 		val key = DisplayHostRecyclerViewAdapter.selectionKey(host)
+		// The first tap picks, a tap on the picked one connects.
 		if(key == selectedKey)
 			hostTriggered(host)
 		else
@@ -331,9 +349,8 @@ class MainActivity : AppCompatActivity()
 	private fun updateDetail()
 	{
 		val detail = binding.hostDetail ?: return
-		val host = selectedHost() ?: hostsCache.firstOrNull()
-		selectedKey = host?.let { DisplayHostRecyclerViewAdapter.selectionKey(it) }
-		hostsAdapter.selectedKey = selectedKey
+		val host = selectedHost()
+		hostsAdapter.selectedKey = host?.let { DisplayHostRecyclerViewAdapter.selectionKey(it) }
 		detail.root.visibility = if(host == null) View.GONE else View.VISIBLE
 		if(host == null)
 			return
