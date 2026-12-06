@@ -17,7 +17,8 @@ class StreamViewModel(val application: Application, val connectInfo: ConnectInfo
 	val logManager = LogManager(application)
 
 	val input = StreamInput(application, preferences)
-	val session = StreamSession(connectInfo, logManager, preferences.logVerbose, input, preferences.artificialLossActiveEveryN, preferences.videoLossModeNative)
+	val session = StreamSession(connectInfo, logManager, preferences.logVerbose, input, preferences.artificialLossActiveEveryN, preferences.videoLossModeNative,
+		legacyControllerEvents = !preferences.reliableControllerEvents)
 
 	private var _onScreenControlsEnabled = MutableLiveData<Boolean>(preferences.onScreenControlsEnabled)
 	val onScreenControlsEnabled: LiveData<Boolean> get() = _onScreenControlsEnabled

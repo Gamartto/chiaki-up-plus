@@ -143,6 +143,12 @@ typedef struct chiaki_takion_t
 
 	ChiakiReorderQueue data_queue;
 	ChiakiTakionSendBuffer send_buffer;
+	/**
+	 * send_buffer only exists from the end of the handshake until the receive loop ends.
+	 * Senders may only push into it while send_buffer_active is true.
+	 */
+	bool send_buffer_active;
+	ChiakiMutex send_buffer_active_mutex;
 
 	ChiakiTakionCallback cb;
 	void *cb_user;
@@ -225,7 +231,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_feedback_state(ChiakiTakion *ta
 /**
  * Thread-safe while Takion is running.
  */
-CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_feedback_history(ChiakiTakion *takion, ChiakiSeqNum16 seq_num, uint8_t *payload, size_t payload_size);
+CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_feedback_history(ChiakiTakion *takion, ChiakiSeqNum16 seq_num, uint8_t event_count, uint8_t *payload, size_t payload_size);
 
 #define CHIAKI_TAKION_V9_AV_HEADER_SIZE_VIDEO 0x17
 #define CHIAKI_TAKION_V9_AV_HEADER_SIZE_AUDIO 0x12

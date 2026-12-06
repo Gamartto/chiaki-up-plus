@@ -3,6 +3,19 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## 1.6.2
+
+Ported from [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) (AGPL-3.0), with thanks to its authors.
+
+- Controller buttons and touchpad no longer get stuck: every button or touch change
+  is sent in its own numbered packet, the last one is repeated a few times in case it
+  was lost, and the packet header now carries the event count the console expects.
+- Fixed a possible crash when a keyframe request or heartbeat is sent while the stream is
+  shutting down, and a small memory leak on a failed send.
+- New setting, Controls → Reliable controller events (on by default). Turning it off
+  sends button and touch changes exactly as 1.6.1 did; it applies from the next stream.
+- Added tests for the controller event ordering (touchpad click and finger release).
+
 ## 1.6.1
 
 - Added an AS-IS, no-support disclaimer to the README, Settings and release notes.

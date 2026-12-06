@@ -194,6 +194,8 @@ typedef struct chiaki_session_t
 	// receiver: the receiver does not exist yet when the session is configured.
 	unsigned int artificial_video_loss;
 	ChiakiLossMode video_loss_mode;
+	// Read when the stream starts; changing it needs a new session.
+	bool legacy_controller_events;
 
 	ChiakiTarget target;
 
@@ -255,6 +257,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_request_idr(ChiakiSession *session)
  */
 CHIAKI_EXPORT void chiaki_session_set_artificial_video_loss(ChiakiSession *session, unsigned int every_n);
 CHIAKI_EXPORT void chiaki_session_set_video_loss_mode(ChiakiSession *session, ChiakiLossMode mode);
+/** Must be called before chiaki_session_start(). */
+CHIAKI_EXPORT void chiaki_session_set_legacy_controller_events(ChiakiSession *session, bool legacy);
 /** Thread safe snapshot of the video receiver counters; zeroed if there is none. */
 CHIAKI_EXPORT void chiaki_session_get_video_debug(ChiakiSession *session, ChiakiVideoReceiverDebug *debug);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_set_controller_state(ChiakiSession *session, ChiakiControllerState *state);

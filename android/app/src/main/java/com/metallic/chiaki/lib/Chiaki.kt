@@ -96,6 +96,7 @@ private class ChiakiNative
 		@JvmStatic external fun sessionStats(ptr: Long): LongArray
 		@JvmStatic external fun sessionSetArtificialLoss(ptr: Long, everyN: Int)
 		@JvmStatic external fun sessionSetLossMode(ptr: Long, mode: Int)
+		@JvmStatic external fun sessionSetLegacyControllerEvents(ptr: Long, legacy: Boolean)
 		@JvmStatic external fun sessionKeyboardText(ptr: Long, text: String): Int
 		@JvmStatic external fun sessionKeyboardAccept(ptr: Long): Int
 		@JvmStatic external fun sessionKeyboardReject(ptr: Long): Int
@@ -419,6 +420,7 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 	/** Drops one in every [everyN] video packets; 0 disables it. Test aid only. */
 	fun setArtificialLoss(everyN: Int) = ChiakiNative.sessionSetArtificialLoss(nativePtr, everyN)
 	fun setLossMode(mode: Int) = ChiakiNative.sessionSetLossMode(nativePtr, mode)
+	fun setLegacyControllerEvents(legacy: Boolean) = ChiakiNative.sessionSetLegacyControllerEvents(nativePtr, legacy)
 
 	fun keyboardText(text: String) = ChiakiNative.sessionKeyboardText(nativePtr, text)
 	fun keyboardAccept() = ChiakiNative.sessionKeyboardAccept(nativePtr)

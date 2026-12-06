@@ -166,6 +166,12 @@ class Preferences(context: Context)
 		else -> 1
 	}
 
+	// Off falls back to the pre-1.6.2 history packets. Read when a stream starts.
+	val reliableControllerEventsKey get() = resources.getString(R.string.preferences_reliable_controller_events_key)
+	var reliableControllerEvents
+		get() = sharedPreferences.getBoolean(reliableControllerEventsKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(reliableControllerEventsKey, value).apply() }
+
 	val hiddenPsEnabledKey get() = resources.getString(R.string.preferences_hidden_ps_enabled_key)
 	var hiddenPsEnabled
 		get() = sharedPreferences.getBoolean(hiddenPsEnabledKey, false)

@@ -107,6 +107,8 @@
     <string name="preferences_touchpad_zone_tint_title">Color por zona del touchpad</string>
     <string name="preferences_touchpad_zone_tint_summary">Colorea el pad según la posición del dedo. Es solo una ayuda visual.</string>
     <string name="preferences_video_loss_mode_title">Cuando se pierden paquetes de video</string>
+    <string name="preferences_reliable_controller_events_title">Eventos del mando confiables</string>
+    <string name="preferences_reliable_controller_events_summary">Envía cada cambio de botón o del touchpad en su propio paquete y repite el último, para que un paquete perdido no deje un botón pulsado. Desactívalo para usar el método anterior. Se aplica desde el próximo stream.</string>
     <string name="video_loss_mode_show">Mostrar frames dañados (comportamiento anterior)</string>
     <string name="video_loss_mode_repair">Mostrar y pedir reparación</string>
     <string name="video_loss_mode_freeze">Congelar el último frame bueno y pedir reparación</string>

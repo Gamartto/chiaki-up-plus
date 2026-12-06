@@ -72,6 +72,12 @@
         app:key="category_controls"
         app:title="@string/preferences_category_title_controls">
         <SwitchPreference
+            app:key="@string/preferences_reliable_controller_events_key"
+            app:title="@string/preferences_reliable_controller_events_title"
+            app:summary="@string/preferences_reliable_controller_events_summary"
+            app:icon="@drawable/ic_gamepad"
+            android:defaultValue="true" />
+        <SwitchPreference
             app:key="@string/preferences_swap_cross_moon_key"
             app:title="@string/preferences_swap_cross_moon_title"
             app:summary="@string/preferences_swap_cross_moon_summary"
