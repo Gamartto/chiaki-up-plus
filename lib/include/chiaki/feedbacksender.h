@@ -40,9 +40,10 @@ typedef struct chiaki_feedback_sender_t
 	uint64_t history_last_sent_ms;
 	unsigned int history_tail_resends;
 
-	// Pre-1.6.2 behaviour: no event count in the header, no repeats of the last packet and
-	// the full 16 events in every packet. Kept as an option in case a console or game
-	// handles the new packets worse.
+	// Pre-1.6.2 history packets, kept as they were: the sender thread diffs the state when
+	// it wakes up, sends one packet per event numbered per packet with count byte 0, keeps
+	// 16 events and never repeats a packet. For a console or game that handles the new
+	// packets worse.
 	bool legacy_history;
 
 	bool should_stop;

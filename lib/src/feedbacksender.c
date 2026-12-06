@@ -9,7 +9,8 @@
 #define FEEDBACK_STATE_TIMEOUT_MAX_MS 200 // maximum time to wait between sending 2 packets
 
 #define FEEDBACK_HISTORY_BUFFER_SIZE 0x10
-// Number of most recent events repeated in every history packet.
+// Number of most recent events kept for the next history packet, which adds its own new
+// event: so a packet carries up to this many plus one.
 // Analog L2/R2 produce one event per value change, so with only 4 a button release
 // (e.g. L1/R1) could drop out of the window within one or two packets.
 #define FEEDBACK_HISTORY_RESEND_EVENT_COUNT 0x8
@@ -111,8 +112,12 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_set_controller_state(Chiaki
 	}
 
 	feedback_sender->controller_state = *state;
-	feedback_sender_record_history(feedback_sender, &feedback_sender->controller_state_history_prev, &feedback_sender->controller_state);
-	feedback_sender->controller_state_history_prev = feedback_sender->controller_state;
+	// Legacy mode diffs on the sender thread instead, like before 1.6.2.
+	if(!feedback_sender->legacy_history)
+	{
+		feedback_sender_record_history(feedback_sender, &feedback_sender->controller_state_history_prev, &feedback_sender->controller_state);
+		feedback_sender->controller_state_history_prev = feedback_sender->controller_state;
+	}
 	feedback_sender->controller_state_changed = true;
 
 	chiaki_mutex_unlock(&feedback_sender->state_mutex);
@@ -191,8 +196,7 @@ static void feedback_sender_flush_history_locked(ChiakiFeedbackSender *feedback_
 		CHIAKI_LOGE(feedback_sender->log, "Feedback Sender failed to format history buffer");
 		return;
 	}
-	// legacy: 0 in the header, as before the count was known
-	uint8_t event_count = feedback_sender->legacy_history ? 0 : (uint8_t)feedback_sender->history_buf.len;
+	uint8_t event_count = (uint8_t)feedback_sender->history_buf.len;
 	// the newest event in the packet took the number before the next one
 	ChiakiSeqNum16 seq_num = (ChiakiSeqNum16)(feedback_sender->history_seq_num - 1);
 
@@ -210,16 +214,13 @@ static void feedback_sender_flush_history_locked(ChiakiFeedbackSender *feedback_
 		feedback_sender->history_packet_sizes[feedback_sender->history_packet_begin] = packet_size;
 		feedback_sender->history_packet_event_counts[feedback_sender->history_packet_begin] = event_count;
 		feedback_sender->history_packet_seq_nums[feedback_sender->history_packet_begin] = seq_num;
-		memcpy(
-			feedback_sender->history_packets[feedback_sender->history_packet_begin],
-			feedback_sender->history_packets[packet_index],
-			packet_size);
+		// format() already wrote into this slot: packet_index == history_packet_begin when full
 		feedback_sender->history_packet_begin = (feedback_sender->history_packet_begin + 1)
 			% CHIAKI_FEEDBACK_HISTORY_PACKET_QUEUE_SIZE;
 		CHIAKI_LOGW(feedback_sender->log, "Feedback Sender history packet queue overflow");
 	}
 
-	if(!feedback_sender->legacy_history && feedback_sender->history_buf.len > FEEDBACK_HISTORY_RESEND_EVENT_COUNT)
+	if(feedback_sender->history_buf.len > FEEDBACK_HISTORY_RESEND_EVENT_COUNT)
 		feedback_sender->history_buf.len = FEEDBACK_HISTORY_RESEND_EVENT_COUNT;
 	feedback_sender->history_dirty = false;
 }
@@ -236,6 +237,101 @@ static void feedback_sender_record_history(ChiakiFeedbackSender *feedback_sender
 {
 	chiaki_feedback_history_buffer_record_state(&feedback_sender->history_buf, feedback_sender->log, state_prev, state_now,
 			feedback_sender_history_event_pushed, feedback_sender);
+}
+
+// ---- Legacy (pre-1.6.2) history, kept unchanged behind the "Reliable controller events" switch ----
+
+static bool controller_state_equals_for_feedback_history(const ChiakiControllerState *a, const ChiakiControllerState *b)
+{
+	if(!(a->buttons == b->buttons
+		&& a->l2_state == b->l2_state
+		&& a->r2_state == b->r2_state))
+		return false;
+
+	for(size_t i=0; i<CHIAKI_CONTROLLER_TOUCHES_MAX; i++)
+	{
+		if(a->touches[i].id != b->touches[i].id)
+			return false;
+		if(a->touches[i].id >= 0 && (a->touches[i].x != b->touches[i].x || a->touches[i].y != b->touches[i].y))
+			return false;
+	}
+	return true;
+}
+
+// One packet per event, numbered per packet, count byte 0, no repeats: exactly what was sent before.
+static void legacy_push_and_send(ChiakiFeedbackSender *feedback_sender, ChiakiFeedbackHistoryEvent *event)
+{
+	chiaki_feedback_history_buffer_push(&feedback_sender->history_buf, event);
+	uint8_t buf[CHIAKI_FEEDBACK_HISTORY_PACKET_BUF_SIZE];
+	size_t buf_size = sizeof(buf);
+	if(chiaki_feedback_history_buffer_format(&feedback_sender->history_buf, buf, &buf_size) != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(feedback_sender->log, "Feedback Sender failed to format history buffer");
+		return;
+	}
+	feedback_sender_send_history_packet(feedback_sender, feedback_sender->history_seq_num++, 0, buf, buf_size);
+}
+
+// Only called from the sender thread, which is the only user of history_buf in legacy mode.
+static void legacy_send_history(ChiakiFeedbackSender *feedback_sender, const ChiakiControllerState *state_prev, const ChiakiControllerState *state_now)
+{
+	uint64_t buttons_prev = state_prev->buttons;
+	uint64_t buttons_now = state_now->buttons;
+	for(uint8_t i=0; i<CHIAKI_CONTROLLER_BUTTONS_COUNT; i++)
+	{
+		uint64_t button_id = 1 << i;
+		bool prev = buttons_prev & button_id;
+		bool now = buttons_now & button_id;
+		if(prev != now)
+		{
+			ChiakiFeedbackHistoryEvent event;
+			if(chiaki_feedback_history_event_set_button(&event, button_id, now ? 0xff : 0) != CHIAKI_ERR_SUCCESS)
+			{
+				CHIAKI_LOGE(feedback_sender->log, "Feedback Sender failed to format button history event for button id %llu", (unsigned long long)button_id);
+				continue;
+			}
+			legacy_push_and_send(feedback_sender, &event);
+		}
+	}
+
+	if(state_prev->l2_state != state_now->l2_state)
+	{
+		ChiakiFeedbackHistoryEvent event;
+		if(chiaki_feedback_history_event_set_button(&event, CHIAKI_CONTROLLER_ANALOG_BUTTON_L2, state_now->l2_state) == CHIAKI_ERR_SUCCESS)
+			legacy_push_and_send(feedback_sender, &event);
+		else
+			CHIAKI_LOGE(feedback_sender->log, "Feedback Sender failed to format button history event for L2");
+	}
+
+	if(state_prev->r2_state != state_now->r2_state)
+	{
+		ChiakiFeedbackHistoryEvent event;
+		if(chiaki_feedback_history_event_set_button(&event, CHIAKI_CONTROLLER_ANALOG_BUTTON_R2, state_now->r2_state) == CHIAKI_ERR_SUCCESS)
+			legacy_push_and_send(feedback_sender, &event);
+		else
+			CHIAKI_LOGE(feedback_sender->log, "Feedback Sender failed to format button history event for R2");
+	}
+
+	for(size_t i=0; i<CHIAKI_CONTROLLER_TOUCHES_MAX; i++)
+	{
+		if(state_prev->touches[i].id != state_now->touches[i].id && state_prev->touches[i].id >= 0)
+		{
+			ChiakiFeedbackHistoryEvent event;
+			chiaki_feedback_history_event_set_touchpad(&event, false, (uint8_t)state_prev->touches[i].id,
+					state_prev->touches[i].x, state_prev->touches[i].y);
+			legacy_push_and_send(feedback_sender, &event);
+		}
+		else if(state_now->touches[i].id >= 0
+				&& (state_prev->touches[i].id != state_now->touches[i].id
+					|| state_prev->touches[i].x != state_now->touches[i].x
+					|| state_prev->touches[i].y != state_now->touches[i].y))
+		{
+			ChiakiFeedbackHistoryEvent event;
+			chiaki_feedback_history_event_set_touchpad(&event, true, (uint8_t)state_now->touches[i].id,
+					state_now->touches[i].x, state_now->touches[i].y);
+			legacy_push_and_send(feedback_sender, &event);
+		}
+	}
 }
 
 static bool state_cond_check(void *user)
@@ -300,9 +396,16 @@ static void *feedback_sender_thread_func(void *user)
 		uint8_t history_event_count = 0;
 		ChiakiSeqNum16 history_packet_seq_num = 0;
 
+		bool send_legacy_history = false;
+		ChiakiControllerState legacy_prev = feedback_sender->controller_state_history_prev;
 		if(feedback_sender->controller_state_changed)
 		{
 			feedback_sender->controller_state_changed = false;
+			if(feedback_sender->legacy_history)
+			{
+				send_legacy_history = !controller_state_equals_for_feedback_history(&state_now, &legacy_prev);
+				feedback_sender->controller_state_history_prev = state_now;
+			}
 			// don't need to send feedback state if nothing relevant changed
 			send_feedback_state = state_pending
 				|| !controller_state_equals_for_feedback_state(&state_now, &feedback_sender->controller_state_prev);
@@ -333,7 +436,7 @@ static void *feedback_sender_thread_func(void *user)
 			feedback_sender->history_last_event_count = history_event_count;
 			feedback_sender->history_last_seq_num = history_packet_seq_num;
 			feedback_sender->history_last_sent_ms = now_ms;
-			feedback_sender->history_tail_resends = feedback_sender->legacy_history ? FEEDBACK_HISTORY_TAIL_COUNT : 0;
+			feedback_sender->history_tail_resends = 0;
 		}
 		else if(feedback_sender->history_last_size > 0
 			&& feedback_sender->history_tail_resends < FEEDBACK_HISTORY_TAIL_COUNT
@@ -354,6 +457,9 @@ static void *feedback_sender_thread_func(void *user)
 
 		if(send_feedback_history)
 			feedback_sender_send_history_packet(feedback_sender, history_packet_seq_num, history_event_count, history_buf, history_buf_size);
+
+		if(send_legacy_history)
+			legacy_send_history(feedback_sender, &legacy_prev, &state_now);
 
 		err = chiaki_mutex_lock(&feedback_sender->state_mutex);
 		if(err != CHIAKI_ERR_SUCCESS)
