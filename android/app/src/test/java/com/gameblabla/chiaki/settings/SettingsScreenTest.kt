@@ -58,13 +58,13 @@ class SettingsScreenTest
 		val screen = openSettings().preferenceScreen
 		for(key in listOf("rumble_enabled", "motion_enabled", "button_haptic_enabled",
 				"swap_cross_moon", "log_verbose", "ps_combo_enabled", "stats_at_bottom",
-				"touchpad_zone_tint", "auto_connect_enabled", "reliable_controller_events", "fsr_enabled", "touch_mapping_enabled"))
+				"touchpad_zone_tint", "auto_connect_enabled", "reliable_controller_events", "fsr_enabled", "touch_mapping_enabled", "screenshot_enabled"))
 		{
 			val preference = screen.findPreference<androidx.preference.Preference>(key)
 			assertNotNull("$key should exist", preference)
 			assertTrue("$key should be a switch", preference is SwitchPreference)
 		}
-		for(key in listOf("stream_resolution", "stream_fps", "stream_codec", "stream_hdr", "touchpad_overlay"))
+		for(key in listOf("stream_resolution", "stream_fps", "stream_codec", "stream_hdr", "screenshot_mode", "touchpad_overlay"))
 		{
 			val preference = screen.findPreference<androidx.preference.Preference>(key)
 			assertNotNull("$key should exist", preference)

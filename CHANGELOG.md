@@ -49,6 +49,12 @@ each entry says which upstream release it was rebased on.
     released when a system gesture takes the touch; statistics after a reconnect,
     registration log and duplicate handling, saving a manual console, settings
     import fixed.
+- **Local copy of console screenshots**: Controls → "Also save console screenshots
+  here" (off by default). When the Create/Share button takes a screenshot on the
+  console — from any controller, the on-screen controls or touch mapping — the picture
+  shown on this device is also saved as a PNG in Pictures/Chiaki. Choose whether the
+  console takes screenshots on hold (default) or on press ("easy screenshots"). The
+  button still reaches the console unchanged. Applies immediately.
 
 ## 1.6.2
 

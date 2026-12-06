@@ -12,6 +12,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.*
 import android.widget.EditText
+import android.widget.Toast
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -94,6 +95,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		viewModel.input.observe(this)
 		viewModel.input.statsToggleCallback = {
 			viewModel.setStatsEnabled(!(viewModel.statsEnabled.value ?: false))
+		}
+		viewModel.input.shareButtonCallback = { pressed ->
+			// Input arrives on the main thread, but keep it there if a source ever changes.
+			if(Looper.myLooper() == Looper.getMainLooper())
+				onShareButton(pressed)
+			else
+				screenshotHandler.post { onShareButton(pressed) }
 		}
 
 		binding = ActivityStreamBinding.inflate(layoutInflater)
@@ -702,6 +710,41 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private val controlsDisposable = CompositeDisposable()
 
+	// Local copy of console screenshots: the Create button as the console sees it.
+	private val screenshotHandler = Handler(Looper.getMainLooper())
+	private val screenshotTrigger = ScreenshotTrigger(ScreenshotTrigger.Mode.HOLD)
+	private val screenshotHoldRunnable = Runnable {
+		if(screenshotTrigger.tick(SystemClock.uptimeMillis()))
+			takeLocalScreenshot()
+	}
+
+	private fun onShareButton(pressed: Boolean)
+	{
+		val preferences = Preferences(this)
+		screenshotHandler.removeCallbacks(screenshotHoldRunnable)
+		if(!preferences.screenshotEnabled)
+		{
+			screenshotTrigger.reset()
+			return
+		}
+		val now = SystemClock.uptimeMillis()
+		if(pressed)
+		{
+			screenshotTrigger.mode = ScreenshotTrigger.Mode.fromValue(preferences.screenshotMode)
+			screenshotTrigger.press(now)?.let { screenshotHandler.postAtTime(screenshotHoldRunnable, it) }
+		}
+		else if(screenshotTrigger.release(now))
+			takeLocalScreenshot()
+	}
+
+	private fun takeLocalScreenshot()
+	{
+		ScreenshotSaver.capture(this, binding.surfaceView) { ok ->
+			if(!isDestroyed)
+				Toast.makeText(this, if(ok) R.string.stream_screenshot_saved else R.string.stream_screenshot_failed, Toast.LENGTH_SHORT).show()
+		}
+	}
+
 	/**
 	 * Hands the active touch profile to the controls container, or none: mapping only
 	 * works with the on-screen controls off, since they cover the screen.
@@ -774,6 +817,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		watchdogHandler.removeCallbacks(videoWatchdog)
 		super.onPause()
 		binding.controlsContainer.reset()
+		// Before the input reset below releases the button: that is not a short press.
+		screenshotHandler.removeCallbacks(screenshotHoldRunnable)
+		screenshotTrigger.reset()
 		viewModel.input.reset()
 		rumble.stop()
 		viewModel.session.pause()
@@ -792,6 +838,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		lossSimulationListener = null
 		reconnectHandler.removeCallbacksAndMessages(null)
 		uiVisibilityHandler.removeCallbacksAndMessages(null)
+		screenshotHandler.removeCallbacksAndMessages(null)
+		// The input outlives this screen (ViewModel): do not leave it pointing here.
+		viewModel.input.shareButtonCallback = null
 		// Without its listeners, so dismissing does not act on a dying screen.
 		dialog?.setOnDismissListener(null)
 		dialog?.dismiss()

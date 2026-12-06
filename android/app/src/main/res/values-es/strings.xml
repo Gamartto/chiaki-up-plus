@@ -71,6 +71,13 @@
     <string name="stream_bitrate_reconnecting">Reconectando a %1$d Mbps…</string>
     <string name="preferences_codec_title_h265">H265 (solo PS5)</string>
     <string name="preferences_hdr_title">HDR (solo PS5)</string>
+    <string name="preferences_screenshot_title">Guardar también las capturas de la consola aquí</string>
+    <string name="preferences_screenshot_summary">Cuando se usa el botón Create (Share) para una captura, desde cualquier mando o los controles en pantalla, se guarda una copia de la imagen en este dispositivo, en Imágenes/Chiaki. La consola sigue tomando la suya. Con HDR activo, la copia queda en SDR y puede verse más apagada. Se aplica al instante.</string>
+    <string name="preferences_screenshot_mode_title">Botón de captura</string>
+    <string name="preferences_screenshot_mode_hold">Mantener Create (por defecto en la consola)</string>
+    <string name="preferences_screenshot_mode_press">Pulsar Create (consola con capturas fáciles)</string>
+    <string name="stream_screenshot_saved">Captura guardada</string>
+    <string name="stream_screenshot_failed">No se pudo guardar la captura</string>
     <string name="preferences_category_title_touch_mapping">Mapeo táctil</string>
     <string name="preferences_touch_mapping_enabled_title">Mapeo táctil</string>
     <string name="preferences_touch_mapping_enabled_summary">Con los controles en pantalla apagados, tocar una zona pulsa un botón, como en una Switch. Las zonas reaccionan mientras se mantienen o con doble toque, y un toque con dos dedos puede pulsar otro botón. Lo que se toca fuera de las zonas va al touchpad como antes. Los cambios se aplican al instante, también desde el menú del stream.</string>
