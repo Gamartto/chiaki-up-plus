@@ -189,7 +189,6 @@
     <string name="preferences_touch_mapping_edit_summary">Draw the zones, pick their buttons and choose the profile in use.</string>
     <string name="stream_touch_mapping_label">Touch map</string>
     <string name="touch_mapping_off">Off</string>
-    <string name="touch_mapping_edit">Edit profiles…</string>
     <string name="touch_mapping_default_name">My profile</string>
     <string name="touch_mapping_new_profile">New profile</string>
     <string name="touch_mapping_rename">Rename</string>

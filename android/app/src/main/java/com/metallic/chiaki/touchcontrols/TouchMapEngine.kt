@@ -6,7 +6,8 @@ package com.gameblabla.chiaki.touchcontrols
  * Turns touches into controller buttons for one [TouchProfile]. Pure logic with explicit
  * times, so it can be tested without a screen; [TouchMappingLayout] feeds it.
  *
- * - A HOLD zone presses its button while a finger is in it.
+ * - A HOLD zone presses its button from the touch until that finger lifts (sliding out
+ *   of the zone does not release it).
  * - A DOUBLE_TAP zone swallows a first quick tap; a second touch in the same zone within
  *   [DOUBLE_TAP_WINDOW_MS] presses the button until that finger lifts.
  * - Two fingers that land together outside the zones and lift quickly without moving
@@ -109,10 +110,13 @@ class TouchMapEngine(
 		val twoFingerButton = profile.twoFingerTap
 		if(twoFingerButton != null && twoFingerIds.isEmpty())
 		{
-			// Another finger that hit nothing, down very recently and still: the pair is
-			// a two-finger tap, and the first one is taken back from the touchpad.
-			val partner = pointers.entries.firstOrNull { (_, p) ->
-				p.kindNow == Kind.PASSED && !p.moved && nowMs - p.downMs <= TWO_FINGER_WINDOW_MS
+			// Exactly one other finger that hit nothing, down very recently and still: the
+			// pair is a two-finger tap, and the first one is taken back from the touchpad.
+			// With more fingers on the touchpad it is not a tap, and taking one back would
+			// cancel the others too.
+			val passed = pointers.entries.filter { it.value.kindNow == Kind.PASSED }
+			val partner = passed.singleOrNull()?.takeIf { (_, p) ->
+				!p.moved && nowMs - p.downMs <= TWO_FINGER_WINDOW_MS
 			}
 			if(partner != null)
 			{

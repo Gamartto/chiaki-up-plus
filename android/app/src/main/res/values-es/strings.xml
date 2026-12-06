@@ -78,7 +78,6 @@
     <string name="preferences_touch_mapping_edit_summary">Dibuja las zonas, elige sus botones y el perfil en uso.</string>
     <string name="stream_touch_mapping_label">Mapeo táctil</string>
     <string name="touch_mapping_off">Desactivado</string>
-    <string name="touch_mapping_edit">Editar perfiles…</string>
     <string name="touch_mapping_default_name">Mi perfil</string>
     <string name="touch_mapping_new_profile">Nuevo perfil</string>
     <string name="touch_mapping_rename">Renombrar</string>

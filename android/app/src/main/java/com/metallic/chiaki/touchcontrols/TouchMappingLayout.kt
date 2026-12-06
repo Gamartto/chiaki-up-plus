@@ -106,6 +106,13 @@ class TouchMappingLayout @JvmOverloads constructor(
 		}
 	}
 
+	/** Lets go of everything, e.g. when the stream pauses. */
+	fun reset()
+	{
+		resetGesture()
+		publish()
+	}
+
 	override fun onDetachedFromWindow()
 	{
 		resetGesture()
@@ -194,6 +201,8 @@ class TouchMappingLayout @JvmOverloads constructor(
 		val keep = (0 until ev.pointerCount).filter { ev.getPointerId(it) !in drop }
 		if(keep.isEmpty())
 			return null
+		if(keep.size == ev.pointerCount)
+			return ev // nothing to take out: keep the event as it is, history included
 		if(action == MotionEvent.ACTION_CANCEL)
 			return ev
 		val newAction = when(action)

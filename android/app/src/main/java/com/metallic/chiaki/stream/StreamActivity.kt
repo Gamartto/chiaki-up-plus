@@ -5,7 +5,6 @@ package com.gameblabla.chiaki.stream
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.app.AlertDialog
-import android.content.Intent
 import android.graphics.Matrix
 import android.net.wifi.WifiManager
 import android.os.*
@@ -40,7 +39,6 @@ import com.gameblabla.chiaki.touchcontrols.HiddenPsGeometry
 import com.gameblabla.chiaki.touchcontrols.HiddenPsHotspotView
 import com.gameblabla.chiaki.touchcontrols.TouchControlsFragment
 import com.gameblabla.chiaki.touchcontrols.TouchpadOnlyFragment
-import com.gameblabla.chiaki.touchcontrols.TouchMappingEditorActivity
 import com.gameblabla.chiaki.touchcontrols.TouchProfileStore
 import io.reactivex.disposables.CompositeDisposable
 import java.util.Locale
@@ -711,21 +709,19 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	{
 		val store = TouchProfileStore(this)
 		val profiles = store.profiles
-		val labels = listOf(getString(R.string.touch_mapping_off)) + profiles.map { it.name } + getString(R.string.touch_mapping_edit)
+		// No editor here: opening another screen pauses, and that ends the stream.
+		val labels = listOf(getString(R.string.touch_mapping_off)) + profiles.map { it.name }
 		val active = store.activeProfile
 		val checked = if(active == null) 0 else profiles.indexOfFirst { it.id == active.id } + 1
 		MaterialAlertDialogBuilder(this)
 			.setTitle(R.string.stream_touch_mapping_label)
 			.setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-				when
+				if(which == 0)
+					store.enabled = false
+				else
 				{
-					which == 0 -> store.enabled = false
-					which <= profiles.size ->
-					{
-						store.activeId = profiles[which - 1].id
-						store.enabled = true
-					}
-					else -> startActivity(Intent(this, TouchMappingEditorActivity::class.java))
+					store.activeId = profiles[which - 1].id
+					store.enabled = true
 				}
 				applyTouchMapping()
 				dialog.dismiss()
@@ -770,6 +766,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		reconnectHandler.removeCallbacksAndMessages(null)
 		watchdogHandler.removeCallbacks(videoWatchdog)
 		super.onPause()
+		binding.controlsContainer.reset()
 		viewModel.input.reset()
 		rumble.stop()
 		viewModel.session.pause()

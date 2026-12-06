@@ -130,6 +130,15 @@ class TouchMapEngineTest
 	}
 
 	@Test
+	fun aThirdFingerIsNotATwoFingerTap()
+	{
+		val e = engine(MappedButton.PS)
+		e.down(1, 300f, 100f, 0)
+		e.down(2, 400f, 100f, 300) // too late to pair with 1: both stay on the touchpad
+		assertEquals(TouchMapEngine.Down.Pass, e.down(3, 600f, 100f, 320))
+	}
+
+	@Test
 	fun noTwoFingerGestureWithoutAButton()
 	{
 		val e = engine()
