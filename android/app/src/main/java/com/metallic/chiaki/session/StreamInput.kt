@@ -354,9 +354,23 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			lifecycleOwner.lifecycle.addObserver(motionLifecycleObserver)
 	}
 
+	/**
+	 * The Create/Share button of whatever is sending it (any gamepad, the on-screen
+	 * controls, touch mapping) went down (true) or up (false), as the console sees it.
+	 */
+	var shareButtonCallback: ((Boolean) -> Unit)? = null
+	private var sharePressed = false
+
 	private fun controllerStateUpdated()
 	{
-		controllerStateChangedCallback?.let { it(controllerState) }
+		val state = controllerState
+		controllerStateChangedCallback?.let { it(state) }
+		val share = (state.buttons and ControllerState.BUTTON_SHARE) != 0U
+		if(share != sharePressed)
+		{
+			sharePressed = share
+			shareButtonCallback?.invoke(share)
+		}
 	}
 
 	fun dispatchKeyEvent(event: KeyEvent): Boolean

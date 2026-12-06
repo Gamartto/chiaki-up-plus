@@ -112,6 +112,20 @@
         app:key="category_controls"
         app:title="@string/preferences_category_title_controls">
         <SwitchPreference
+            app:key="@string/preferences_screenshot_key"
+            app:title="@string/preferences_screenshot_title"
+            app:summary="@string/preferences_screenshot_summary"
+            app:icon="@drawable/ic_gamepad"
+            android:defaultValue="false" />
+
+        <ListPreference
+            app:key="@string/preferences_screenshot_mode_key"
+            app:title="@string/preferences_screenshot_mode_title"
+            app:dependency="@string/preferences_screenshot_key"
+            app:summary="%s"
+            android:defaultValue="hold" />
+
+        <SwitchPreference
             app:key="@string/preferences_reliable_controller_events_key"
             app:title="@string/preferences_reliable_controller_events_title"
             app:summary="@string/preferences_reliable_controller_events_summary"

@@ -292,6 +292,17 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getInt(fsrSharpnessKey, 2).coerceIn(0, 20)
 		set(value) { sharedPreferences.edit().putInt(fsrSharpnessKey, value.coerceIn(0, 20)).apply() }
 
+	// Save a local copy when the Create button takes a console screenshot; read live.
+	val screenshotEnabledKey get() = resources.getString(R.string.preferences_screenshot_key)
+	var screenshotEnabled
+		get() = sharedPreferences.getBoolean(screenshotEnabledKey, false)
+		set(value) { sharedPreferences.edit().putBoolean(screenshotEnabledKey, value).apply() }
+
+	val screenshotModeKey get() = resources.getString(R.string.preferences_screenshot_mode_key)
+	var screenshotMode: String
+		get() = sharedPreferences.getString(screenshotModeKey, "hold") ?: "hold"
+		set(value) { sharedPreferences.edit().putString(screenshotModeKey, value).apply() }
+
 	val touchMappingEnabledKey get() = resources.getString(R.string.preferences_touch_mapping_enabled_key)
 	var touchMappingEnabled
 		get() = sharedPreferences.getBoolean(touchMappingEnabledKey, false)

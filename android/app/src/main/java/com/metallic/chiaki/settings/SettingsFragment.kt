@@ -18,6 +18,7 @@ import com.gameblabla.chiaki.R
 import com.gameblabla.chiaki.common.HdrMode
 import com.gameblabla.chiaki.common.HdrSupport
 import com.gameblabla.chiaki.common.Preferences
+import com.gameblabla.chiaki.stream.ScreenshotTrigger
 import com.gameblabla.chiaki.touchcontrols.TouchMappingEditorActivity
 import com.gameblabla.chiaki.common.exportAndShareAllSettings
 import com.gameblabla.chiaki.common.ext.viewModelFactory
@@ -48,7 +49,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.diagnosticsEnabledKey to Binding({ preferences.diagnosticsEnabled }, { v: Boolean -> preferences.diagnosticsEnabled = v }),
 		preferences.reliableControllerEventsKey to Binding({ preferences.reliableControllerEvents }, { v: Boolean -> preferences.reliableControllerEvents = v }),
 		preferences.fsrEnabledKey to Binding({ preferences.fsrEnabled }, { v: Boolean -> preferences.fsrEnabled = v }),
-		preferences.touchMappingEnabledKey to Binding({ preferences.touchMappingEnabled }, { v: Boolean -> preferences.touchMappingEnabled = v })
+		preferences.touchMappingEnabledKey to Binding({ preferences.touchMappingEnabled }, { v: Boolean -> preferences.touchMappingEnabled = v }),
+		preferences.screenshotEnabledKey to Binding({ preferences.screenshotEnabled }, { v: Boolean -> preferences.screenshotEnabled = v })
 	)
 
 	private val strings = mapOf(
@@ -68,6 +70,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			preferences.bitrate = v.toIntOrNull()?.let { it * 1000 }
 		}),
 		preferences.videoLossModeKey to Binding({ preferences.videoLossMode }, { v: String -> preferences.videoLossMode = v }),
+		preferences.screenshotModeKey to Binding({ preferences.screenshotMode }, { v: String -> preferences.screenshotMode = v }),
 		preferences.hdrModeKey to Binding({ preferences.hdrMode.value }, { v: String ->
 			HdrMode.fromValue(v)?.let { preferences.hdrMode = it }
 		}),
@@ -148,6 +151,11 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_codec_key))?.let {
 			it.entryValues = Preferences.codecAll.map { codec -> codec.value }.toTypedArray()
 			it.entries = Preferences.codecAll.map { codec -> getString(codec.title) }.toTypedArray()
+		}
+
+		preferenceScreen.findPreference<ListPreference>(preferences.screenshotModeKey)?.let {
+			it.entryValues = ScreenshotTrigger.Mode.values().map { mode -> mode.value }.toTypedArray()
+			it.entries = arrayOf(getString(R.string.preferences_screenshot_mode_hold), getString(R.string.preferences_screenshot_mode_press))
 		}
 
 		preferenceScreen.findPreference<ListPreference>(preferences.hdrModeKey)?.let {
