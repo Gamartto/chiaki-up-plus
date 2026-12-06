@@ -34,6 +34,9 @@ static const uint8_t keyframe[] = {
 	0x56, 0x04, 0x50, 0x96, 0x7b, 0x3f, 0x53, 0xe1, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
 };
 
+// not a slice, so nothing can be told about what it builds on
+static const uint8_t unreadable[32] = { 0x00, 0x00, 0x00, 0x01, 0x06, 0x05, 0x01, 0x80 };
+
 typedef struct
 {
 	ChiakiSession *session;
@@ -160,6 +163,48 @@ static MunitResult test_freeze_until_the_console_repairs(const MunitParameter pa
 	return MUNIT_OK;
 }
 
+// Frames whose references cannot be read are held back too, and the console must
+// hear that the decoder never got them.
+static MunitResult test_freeze_reports_held_frames(const MunitParameter params[], void *user)
+{
+	Harness *h = harness_new(CHIAKI_LOSS_MODE_FREEZE);
+	send_frame(h, 1, keyframe);
+	// 2 is lost
+	send_frame(h, 3, unreadable);
+	send_frame(h, 4, unreadable);
+	send_frame(h, 5, unreadable);
+	munit_assert_uint(h->shown, ==, 1);
+	munit_assert_uint(h->receiver.frames_held, ==, 3);
+	munit_assert_uint(h->receiver.frame_gaps, ==, 1);
+	munit_assert_uint(h->report_start, ==, 2);
+	munit_assert_uint(h->report_end, ==, 4);
+	send_frame(h, 6, keyframe);
+	unsigned int reports = h->reports;
+	// The keyframe's own arrival still covers what was held before it.
+	munit_assert_uint(h->report_end, ==, 5);
+	send_frame(h, 7, delta);
+	munit_assert_uint(h->reports, ==, reports);
+	munit_assert_uint(h->shown, ==, 3);
+	harness_free(h);
+	return MUNIT_OK;
+}
+
+static MunitResult test_debug_snapshot(const MunitParameter params[], void *user)
+{
+	Harness *h = harness_new(CHIAKI_LOSS_MODE_REPAIR);
+	send_frame(h, 1, keyframe);
+	send_frame(h, 3, delta);
+	send_frame(h, 2, delta); // late
+	ChiakiVideoReceiverDebug debug;
+	chiaki_video_receiver_get_debug(&h->receiver, &debug);
+	munit_assert_uint(debug.keyframes_seen, ==, 1);
+	munit_assert_uint(debug.frame_gaps, ==, 1);
+	munit_assert_uint(debug.refs_missing, ==, 1);
+	munit_assert_uint(debug.packets_late, ==, 1);
+	harness_free(h);
+	return MUNIT_OK;
+}
+
 static MunitResult test_repair_asks_for_a_keyframe_after_the_grace(const MunitParameter params[], void *user)
 {
 	Harness *h = harness_new(CHIAKI_LOSS_MODE_REPAIR);
@@ -245,6 +290,8 @@ static MunitResult test_late_and_impossible_packets(const MunitParameter params[
 MunitTest tests_video_receiver[] = {
 	TEST("/clean_stream", test_clean_stream),
 	TEST("/freeze_until_repaired", test_freeze_until_the_console_repairs),
+	TEST("/freeze_reports_held", test_freeze_reports_held_frames),
+	TEST("/debug_snapshot", test_debug_snapshot),
 	TEST("/repair_grace", test_repair_asks_for_a_keyframe_after_the_grace),
 	TEST("/show_only_reports", test_show_only_reports),
 	TEST("/fec_failure", test_frame_fec_cannot_repair),

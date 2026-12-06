@@ -10,6 +10,7 @@
 #include "frameprocessor.h"
 #include "lossrecovery.h"
 #include "bitstream.h"
+#include "thread.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,6 +25,21 @@ typedef struct chiaki_video_receiver_console_t
 	ChiakiErrorCode (*request_keyframe)(void *user);
 	void *user;
 } ChiakiVideoReceiverConsole;
+
+typedef struct chiaki_video_receiver_debug_t
+{
+	unsigned int idr_requests;
+	unsigned int fec_failures;
+	unsigned int frame_gaps;
+	unsigned int last_recovery_ms;
+	unsigned int keyframes_seen;
+	unsigned int idr_recovered;
+	bool waiting_for_idr;
+	unsigned int frames_held;
+	unsigned int refs_missing;
+	unsigned int refs_recovered;
+	unsigned int packets_late;
+} ChiakiVideoReceiverDebug;
 
 typedef struct chiaki_video_receiver_t
 {
@@ -65,22 +81,11 @@ typedef struct chiaki_video_receiver_t
 	unsigned int refs_missing; // delta frames built on one that never arrived
 	unsigned int refs_recovered; // damaged stretches the console fixed without a keyframe
 	unsigned int packets_late; // arrived after a newer frame had started
-} ChiakiVideoReceiver;
 
-typedef struct chiaki_video_receiver_debug_t
-{
-	unsigned int idr_requests;
-	unsigned int fec_failures;
-	unsigned int frame_gaps;
-	unsigned int last_recovery_ms;
-	unsigned int keyframes_seen;
-	unsigned int idr_recovered;
-	bool waiting_for_idr;
-	unsigned int frames_held;
-	unsigned int refs_missing;
-	unsigned int refs_recovered;
-	unsigned int packets_late;
-} ChiakiVideoReceiverDebug;
+	// Copy of the counters above for other threads.
+	ChiakiMutex debug_mutex;
+	ChiakiVideoReceiverDebug debug;
+} ChiakiVideoReceiver;
 
 /**
  * Snapshot of the recovery counters, for the debug overlay.
