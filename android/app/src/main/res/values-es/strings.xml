@@ -70,7 +70,13 @@
     <string name="stream_bitrate_dialog_hint">Se aplica al reconectar. Un bitrate alto mejora la imagen, pero exige una mejor red. 0 deja que la app elija según la resolución.</string>
     <string name="stream_bitrate_reconnecting">Reconectando a %1$d Mbps…</string>
     <string name="preferences_codec_title_h265">H265 (solo PS5)</string>
-    <string name="preferences_codec_title_h265_hdr">H265 HDR (solo PS5, experimental)</string>
+    <string name="preferences_hdr_title">HDR (solo PS5)</string>
+    <string name="preferences_hdr_off">Desactivado</string>
+    <string name="preferences_hdr_auto">Cuando la pantalla lo soporte</string>
+    <string name="preferences_hdr_always">Siempre (para pruebas)</string>
+    <string name="preferences_hdr_summary">%1$s. %2$s El HDR usa H265 y la consola debe tener el HDR activado. Se aplica desde el próximo stream.</string>
+    <string name="preferences_hdr_supported">Esta pantalla soporta HDR10.</string>
+    <string name="preferences_hdr_unsupported">Esta pantalla o su decodificador no soportan HDR10, así que Auto transmite en SDR.</string>
     <string name="preferences_swap_cross_moon_title">Intercambiar Cruz/Círculo y Cuadrado/Triángulo</string>
     <string name="preferences_swap_cross_moon_summary">Actívalo si los botones frontales quedan mal asignados</string>
     <string name="preferences_ps_combo_title">Atajos del control</string>

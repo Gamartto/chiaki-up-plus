@@ -177,7 +177,14 @@
     <string name="quality_preset_balanced">Balanced: 1080p · 60 FPS · 15 Mbps</string>
     <string name="quality_preset_quality">Quality: 1080p · 60 FPS · 30 Mbps</string>
     <string name="quality_preset_default">Default: 720p · 60 FPS · automatic bitrate</string>
-    <string name="preferences_codec_title_h265_hdr">H265 HDR (PS5 only, experimental)</string>
+    <string name="preferences_hdr_key" translatable="false">stream_hdr</string>
+    <string name="preferences_hdr_title">HDR (PS5 only)</string>
+    <string name="preferences_hdr_off">Off</string>
+    <string name="preferences_hdr_auto">When this screen supports it</string>
+    <string name="preferences_hdr_always">Always (for testing)</string>
+    <string name="preferences_hdr_summary">%1$s. %2$s HDR uses H265 and the console must have HDR on. Applies from the next stream.</string>
+    <string name="preferences_hdr_supported">This screen supports HDR10.</string>
+    <string name="preferences_hdr_unsupported">This screen or its decoder does not support HDR10, so Auto streams in SDR.</string>
     <string name="stream_on_screen_controls">On-screen controls</string>
     <string name="stream_touchpad_only">Touchpad only</string>
     <string name="preferences_category_title_video">Video and network</string>

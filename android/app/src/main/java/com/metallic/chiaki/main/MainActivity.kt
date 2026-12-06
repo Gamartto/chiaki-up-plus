@@ -335,7 +335,7 @@ class MainActivity : AppCompatActivity()
 		autoConnectAttempted = true
 		stopWakeWait()
 		val registeredHost = host.registeredHost ?: return
-		val connectInfo = ConnectInfo(host.isPS5, host.host, registeredHost.rpRegistKey, registeredHost.rpKey, Preferences(this).videoProfile)
+		val connectInfo = ConnectInfo(host.isPS5, host.host, registeredHost.rpRegistKey, registeredHost.rpKey, Preferences(this).videoProfile(host.isPS5))
 		Intent(this, StreamActivity::class.java).let {
 			it.putExtra(StreamActivity.EXTRA_CONNECT_INFO, connectInfo)
 			startActivity(it)

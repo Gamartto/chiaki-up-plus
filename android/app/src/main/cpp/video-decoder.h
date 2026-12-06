@@ -31,6 +31,9 @@ typedef struct android_chiaki_video_decoder_t
 	_Atomic uint64_t stats_bytes;
 	_Atomic uint64_t stats_frames; // frames released to the surface
 	int32_t target_fps;
+	// Transfer function the decoder reports for its output (MediaFormat COLOR_TRANSFER_*):
+	// 0 until known, -1 not reported, 3 SDR, 6 PQ (HDR10), 7 HLG. Shown by the overlay.
+	_Atomic int32_t output_transfer;
 } AndroidChiakiVideoDecoder;
 
 ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *decoder, ChiakiLog *log, int32_t target_width, int32_t target_height, ChiakiCodec codec, uint32_t fps);
@@ -38,6 +41,7 @@ void android_chiaki_video_decoder_fini(AndroidChiakiVideoDecoder *decoder);
 void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder, JNIEnv *env, jobject surface);
 bool android_chiaki_video_decoder_video_sample(uint8_t *buf, size_t buf_size, void *user);
 uint64_t android_chiaki_video_decoder_get_bytes(AndroidChiakiVideoDecoder *decoder);
+int32_t android_chiaki_video_decoder_get_output_transfer(AndroidChiakiVideoDecoder *decoder);
 uint64_t android_chiaki_video_decoder_get_frames(AndroidChiakiVideoDecoder *decoder);
 
 #endif

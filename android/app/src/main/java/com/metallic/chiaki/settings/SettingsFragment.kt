@@ -15,6 +15,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.preference.*
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.gameblabla.chiaki.R
+import com.gameblabla.chiaki.common.HdrMode
+import com.gameblabla.chiaki.common.HdrSupport
 import com.gameblabla.chiaki.common.Preferences
 import com.gameblabla.chiaki.common.exportAndShareAllSettings
 import com.gameblabla.chiaki.common.ext.viewModelFactory
@@ -63,6 +65,9 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			preferences.bitrate = v.toIntOrNull()?.let { it * 1000 }
 		}),
 		preferences.videoLossModeKey to Binding({ preferences.videoLossMode }, { v: String -> preferences.videoLossMode = v }),
+		preferences.hdrModeKey to Binding({ preferences.hdrMode.value }, { v: String ->
+			HdrMode.fromValue(v)?.let { preferences.hdrMode = it }
+		}),
 		preferences.touchpadOverlayKey to Binding({ preferences.touchpadOverlay }, { v: String -> preferences.touchpadOverlay = v }),
 		preferences.hiddenPsPositionKey to Binding({ preferences.hiddenPsPosition }, { v: String -> preferences.hiddenPsPosition = v }),
 		preferences.hiddenPsVisibilityKey to Binding({ preferences.hiddenPsVisibility }, { v: String -> preferences.hiddenPsVisibility = v })
@@ -139,6 +144,16 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_codec_key))?.let {
 			it.entryValues = Preferences.codecAll.map { codec -> codec.value }.toTypedArray()
 			it.entries = Preferences.codecAll.map { codec -> getString(codec.title) }.toTypedArray()
+		}
+
+		preferenceScreen.findPreference<ListPreference>(preferences.hdrModeKey)?.let {
+			it.entryValues = HdrMode.values().map { mode -> mode.value }.toTypedArray()
+			it.entries = HdrMode.values().map { mode -> getString(mode.title) }.toTypedArray()
+			// Checked once per screen: it asks the display and the codec list.
+			val support = getString(if(HdrSupport.isSupported(context)) R.string.preferences_hdr_supported else R.string.preferences_hdr_unsupported)
+			it.summaryProvider = Preference.SummaryProvider<ListPreference> { pref ->
+				getString(R.string.preferences_hdr_summary, pref.entry ?: getString(HdrMode.default.title), support)
+			}
 		}
 
 		val registeredHostsPreference = preferenceScreen.findPreference<Preference>("registered_hosts")
