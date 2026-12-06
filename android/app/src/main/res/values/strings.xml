@@ -178,6 +178,33 @@
     <string name="quality_preset_quality">Quality: 1080p · 60 FPS · 30 Mbps</string>
     <string name="quality_preset_default">Default: 720p · 60 FPS · automatic bitrate</string>
     <string name="preferences_hdr_key" translatable="false">stream_hdr</string>
+    <string name="preferences_touch_mapping_enabled_key" translatable="false">touch_mapping_enabled</string>
+    <string name="preferences_touch_mapping_profiles_key" translatable="false">touch_mapping_profiles</string>
+    <string name="preferences_touch_mapping_active_key" translatable="false">touch_mapping_active</string>
+    <string name="preferences_touch_mapping_edit_key" translatable="false">touch_mapping_edit</string>
+    <string name="preferences_category_title_touch_mapping">Touch mapping</string>
+    <string name="preferences_touch_mapping_enabled_title">Touch mapping</string>
+    <string name="preferences_touch_mapping_enabled_summary">With the on-screen controls off, touching a zone presses a button, like on a Switch. Zones can react while held or on a double tap, and two fingers tapping together can press one more button. Touches outside the zones go to the touchpad as before. Changes apply immediately, also from the stream menu.</string>
+    <string name="preferences_touch_mapping_edit_title">Edit touch profiles</string>
+    <string name="preferences_touch_mapping_edit_summary">Draw the zones, pick their buttons and choose the profile in use.</string>
+    <string name="stream_touch_mapping_label">Touch map</string>
+    <string name="touch_mapping_off">Off</string>
+    <string name="touch_mapping_default_name">My profile</string>
+    <string name="touch_mapping_new_profile">New profile</string>
+    <string name="touch_mapping_rename">Rename</string>
+    <string name="touch_mapping_delete_profile">Delete profile</string>
+    <string name="touch_mapping_use">Use this profile</string>
+    <string name="touch_mapping_in_use">In use</string>
+    <string name="touch_mapping_add_zone">Add zone</string>
+    <string name="touch_mapping_two_finger">Two fingers: %1$s</string>
+    <string name="touch_mapping_none">none</string>
+    <string name="touch_mapping_done">Done</string>
+    <string name="touch_mapping_zone_title">Zone</string>
+    <string name="touch_mapping_trigger_hold">Press while held</string>
+    <string name="touch_mapping_trigger_double">Double tap</string>
+    <string name="touch_mapping_delete_zone">Delete zone</string>
+    <string name="touch_mapping_hint">Drag a zone to move it, drag its corner to resize it, tap it to change it.</string>
+    <string name="touch_mapping_profile_name">Profile name</string>
     <string name="preferences_fsr_key" translatable="false">fsr_enabled</string>
     <string name="preferences_fsr_title">FSR 1 upscaling</string>
     <string name="preferences_fsr_summary">Upscales the video to the screen with AMD FidelityFX Super Resolution 1 instead of plain stretching. Sharper on large screens, uses more battery and adds a little latency. Off while HDR is in use. Applies from the next stream.</string>

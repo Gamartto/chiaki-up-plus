@@ -20,6 +20,12 @@ each entry says which upstream release it was rebased on.
   is skipped while HDR is in use, and falls back to the direct path if the GPU refuses
   it. The statistics overlay shows "FSR" while it is active. Applies from the next
   stream.
+- **Touch mapping**: with the on-screen controls off, touch zones can press buttons,
+  like on a Switch. Settings → Touch mapping (off by default) and an editor to draw the
+  zones, choose their button and whether they react while held or on a double tap, and
+  a button for a two-finger tap. Several profiles; the one in use can also be changed
+  from the stream menu ("Touch map"). Touches outside the zones still reach the
+  touchpad. Changes apply immediately, no new stream needed.
 
 ## 1.6.2
 

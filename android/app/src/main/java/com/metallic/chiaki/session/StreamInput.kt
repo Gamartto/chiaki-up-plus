@@ -28,7 +28,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		if(motionControllerState.r2State > 0U)
 			controllerState.r2State = motionControllerState.r2State
 
-		return controllerState or touchControllerState
+		return controllerState or touchControllerState or touchMappingState
 	}
 
 	private val sensorControllerState = ControllerState() // from Motion Sensors
@@ -36,6 +36,14 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	private val keyControllerState = ControllerState() // from KeyEvents
 	private val motionControllerState = ControllerState() // from MotionEvents
 	var touchControllerState = ControllerState()
+		set(value)
+		{
+			field = value
+			controllerStateUpdated()
+		}
+
+	// Buttons pressed by touch mapping zones and gestures.
+	var touchMappingState = ControllerState()
 		set(value)
 		{
 			field = value
@@ -318,6 +326,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			it.rightY = 0
 		}
 		touchControllerState = ControllerState()
+		touchMappingState = ControllerState()
 	}
 
 	// A controller that disconnects (battery, cable, Bluetooth) never sends the

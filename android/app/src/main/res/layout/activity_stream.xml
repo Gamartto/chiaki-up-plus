@@ -41,7 +41,7 @@
         tools:text="60 fps · 18.4 Mbps · 0.2% lost"/>
 
     <!-- Padded by the camera cutout, which the video is allowed to cover. -->
-    <FrameLayout
+    <com.gameblabla.chiaki.touchcontrols.TouchMappingLayout
         android:id="@+id/controlsContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -58,7 +58,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"/>
 
-    </FrameLayout>
+    </com.gameblabla.chiaki.touchcontrols.TouchMappingLayout>
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/overlay"
@@ -114,6 +114,16 @@
                 android:layout_gravity="end"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                android:id="@+id/touchMappingButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="@string/stream_touch_mapping_label"
+                android:textColor="@color/stream_text"
+                app:strokeColor="@color/stream_text" />
 
                 <com.google.android.material.button.MaterialButton
                 android:id="@+id/psButtonButton"
