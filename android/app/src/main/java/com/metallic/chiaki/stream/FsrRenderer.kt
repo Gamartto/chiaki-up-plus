@@ -88,6 +88,17 @@ class FsrRenderer private constructor(
 	private var easuHeight = 0
 
 	private val texMatrix = FloatArray(16)
+	private var lastTimestamp = Long.MIN_VALUE
+
+	// Uniform locations, looked up once after linking.
+	private var copyTex = -1
+	private var copyMatrix = -1
+	private var easuSrc = -1
+	private var easuCon0 = -1
+	private var easuInSize = -1
+	private var rcasSrc = -1
+	private var rcasSharpness = -1
+	private var rcasSize = -1
 	// Frames the decoder has queued since the last draw: all of them are latched and
 	// only the newest is drawn, so a slow frame never builds a queue of old pictures.
 	private val pendingFrames = AtomicInteger(0)
@@ -173,6 +184,14 @@ class FsrRenderer private constructor(
 		rcasProgram = buildProgram(FsrShaders.VERTEX, FsrShaders.RCAS)
 		if(copyProgram == 0 || easuProgram == 0 || rcasProgram == 0)
 			return false
+		copyTex = GLES30.glGetUniformLocation(copyProgram, "uTex")
+		copyMatrix = GLES30.glGetUniformLocation(copyProgram, "uTexMatrix")
+		easuSrc = GLES30.glGetUniformLocation(easuProgram, "uSrc")
+		easuCon0 = GLES30.glGetUniformLocation(easuProgram, "uCon0")
+		easuInSize = GLES30.glGetUniformLocation(easuProgram, "uInSize")
+		rcasSrc = GLES30.glGetUniformLocation(rcasProgram, "uSrc")
+		rcasSharpness = GLES30.glGetUniformLocation(rcasProgram, "uSharpness")
+		rcasSize = GLES30.glGetUniformLocation(rcasProgram, "uSize")
 
 		val ids = IntArray(1)
 		GLES30.glGenVertexArrays(1, ids, 0)
@@ -291,6 +310,11 @@ class FsrRenderer private constructor(
 		try
 		{
 			repeat(frames) { st.updateTexImage() }
+			// More callbacks than buffers leaves the same picture latched: nothing new to draw.
+			val timestamp = st.timestamp
+			if(timestamp == lastTimestamp)
+				return
+			lastTimestamp = timestamp
 			st.getTransformMatrix(texMatrix)
 			val (inW, inH) = inputSize()
 			if(inW <= 0 || inH <= 0 || outWidth <= 0 || outHeight <= 0)
@@ -325,8 +349,8 @@ class FsrRenderer private constructor(
 		GLES30.glUseProgram(copyProgram)
 		GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
 		GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexture)
-		GLES30.glUniform1i(GLES30.glGetUniformLocation(copyProgram, "uTex"), 0)
-		GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(copyProgram, "uTexMatrix"), 1, false, texMatrix, 0)
+		GLES30.glUniform1i(copyTex, 0)
+		GLES30.glUniformMatrix4fv(copyMatrix, 1, false, texMatrix, 0)
 		GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
 	}
 
@@ -337,12 +361,12 @@ class FsrRenderer private constructor(
 		GLES30.glUseProgram(easuProgram)
 		GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
 		GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, srcTexture)
-		GLES30.glUniform1i(GLES30.glGetUniformLocation(easuProgram, "uSrc"), 0)
+		GLES30.glUniform1i(easuSrc, 0)
 		// FsrEasuCon(): output pixel to input pixel grid, the whole texture is the viewport.
 		val sx = inW.toFloat() / outWidth
 		val sy = inH.toFloat() / outHeight
-		GLES30.glUniform4f(GLES30.glGetUniformLocation(easuProgram, "uCon0"), sx, sy, 0.5f * sx - 0.5f, 0.5f * sy - 0.5f)
-		GLES30.glUniform2i(GLES30.glGetUniformLocation(easuProgram, "uInSize"), inW, inH)
+		GLES30.glUniform4f(easuCon0, sx, sy, 0.5f * sx - 0.5f, 0.5f * sy - 0.5f)
+		GLES30.glUniform2i(easuInSize, inW, inH)
 		GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
 	}
 
@@ -353,9 +377,9 @@ class FsrRenderer private constructor(
 		GLES30.glUseProgram(rcasProgram)
 		GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
 		GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, easuTexture)
-		GLES30.glUniform1i(GLES30.glGetUniformLocation(rcasProgram, "uSrc"), 0)
-		GLES30.glUniform1f(GLES30.glGetUniformLocation(rcasProgram, "uSharpness"), sharpness)
-		GLES30.glUniform2i(GLES30.glGetUniformLocation(rcasProgram, "uSize"), outWidth, outHeight)
+		GLES30.glUniform1i(rcasSrc, 0)
+		GLES30.glUniform1f(rcasSharpness, sharpness)
+		GLES30.glUniform2i(rcasSize, outWidth, outHeight)
 		GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
 	}
 

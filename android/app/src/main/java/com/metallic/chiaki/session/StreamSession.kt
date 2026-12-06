@@ -3,7 +3,6 @@
 package com.gameblabla.chiaki.session
 
 import android.graphics.SurfaceTexture
-import android.os.Build
 import android.util.Log
 import android.view.*
 import androidx.lifecycle.LiveData
@@ -39,7 +38,8 @@ class StreamSession(
 {
 	// Mutable because the video profile is part of the launch specification: a new
 	// bitrate means rebuilding the session, not tweaking the running one.
-	var connectInfo: ConnectInfo = connectInfo
+	// Volatile: the FSR thread reads the stream size from it.
+	@Volatile var connectInfo: ConnectInfo = connectInfo
 		private set
 
 	var session: Session? = null
@@ -87,6 +87,9 @@ class StreamSession(
 	// (a bitrate change reconnects into the same renderer) but not the view's surface.
 	private var fsrRenderer: FsrRenderer? = null
 	private var fsrOutput: Surface? = null
+	// Set when FSR could not start on this view surface: not retried on every resize,
+	// only once the surface is recreated.
+	private var fsrFailed = false
 
 	/** True while the picture goes through FSR; false if it is off, unusable here, or failed. */
 	val fsrActive: Boolean get() = fsrRenderer != null
@@ -136,7 +139,10 @@ class StreamSession(
 	fun shutdownForProfile(profile: ConnectVideoProfile)
 	{
 		shutdown()
-		connectInfo = connectInfo.copy(videoProfile = profile)
+		// Only the bitrate changes here: the codec (and with it HDR, and whether the video
+		// goes through FSR) stays what the stream started with, even if the screen's HDR
+		// support changed meanwhile.
+		connectInfo = connectInfo.copy(videoProfile = profile.copy(codec = connectInfo.videoProfile.codec))
 	}
 
 	fun pause()
@@ -211,7 +217,7 @@ class StreamSession(
 			{
 				val viewSurface = holder.surface
 				var target = viewSurface
-				if(fsrWanted)
+				if(fsrWanted && !fsrFailed)
 				{
 					val renderer = fsrRenderer
 					if(renderer != null && fsrOutput === viewSurface)
@@ -229,12 +235,15 @@ class StreamSession(
 						}, fsrSharpnessStops)
 						fsrOutput = if(fsrRenderer != null) viewSurface else null
 						if(fsrRenderer == null)
+						{
+							fsrFailed = true
 							Log.w("StreamSession", "FSR unavailable, drawing the video directly")
+						}
 					}
 					fsrRenderer?.inputSurface?.let { target = it }
 					// The decoder sets the frame rate on its own surface, which is now
 					// the renderer's; the display mode follows the view's.
-					if(fsrRenderer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+					if(fsrRenderer != null)
 						try
 						{
 							viewSurface.setFrameRate(connectInfo.videoProfile.maxFPS.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
@@ -261,6 +270,7 @@ class StreamSession(
 				session?.setSurface(null)
 				// After the decoder let go and before the view surface is gone.
 				releaseFsr()
+				fsrFailed = false
 			}
 		})
 	}
