@@ -9,6 +9,8 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 
+#include <chiaki/time.h>
+
 #include <string.h>
 #include <unistd.h>
 
@@ -35,13 +37,16 @@ ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *dec
 	decoder->stats_frames = 0;
 	decoder->target_fps = (int32_t)fps;
 	decoder->output_transfer = 0;
+	decoder->codec_failed = false;
+	decoder->need_idr = false;
+	decoder->last_recover_ms = 0;
 	return chiaki_mutex_init(&decoder->codec_mutex, false);
 }
 
-// Caller must hold codec_mutex and gets it back held. The lock is dropped only
-// around the join, because the output thread needs it to read shutdown_output,
-// and the codec is deleted while holding it so video_sample() cannot be inside
-// a codec that no longer exists.
+// Caller must hold codec_mutex and keeps it throughout, join included: the output thread
+// never takes it (shutdown_output is atomic), and nobody else can start a second kill
+// of the same codec or use it while it goes away. The receiver thread can kill too now
+// (recovery in video_sample), so the lock must not be dropped half-way.
 static void kill_decoder_locked(AndroidChiakiVideoDecoder *decoder)
 {
 	decoder->shutdown_output = true;
@@ -56,9 +61,7 @@ static void kill_decoder_locked(AndroidChiakiVideoDecoder *decoder)
 
 	AMediaCodec_stop(decoder->codec);
 
-	chiaki_mutex_unlock(&decoder->codec_mutex);
 	chiaki_thread_join(&decoder->output_thread, NULL);
-	chiaki_mutex_lock(&decoder->codec_mutex);
 
 	AMediaCodec_delete(decoder->codec);
 	decoder->codec = NULL;
@@ -140,6 +143,64 @@ static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, boo
 	return true;
 }
 
+/**
+ * Creates and starts the codec on decoder->window, which the caller has set. Caller holds
+ * codec_mutex. On failure the window is released and decoder->codec stays NULL.
+ */
+static bool start_codec_locked(AndroidChiakiVideoDecoder *decoder)
+{
+	const char *mime = chiaki_codec_is_h265(decoder->target_codec) ? "video/hevc" : "video/avc";
+	CHIAKI_LOGI(decoder->log, "Initializing decoder with mime %s", mime);
+
+	bool hdr = chiaki_codec_is_hdr(decoder->target_codec);
+	decoder->output_transfer = 0;
+	decoder->codec_failed = false;
+	if(!open_codec(decoder, mime, true, hdr)
+		&& !open_codec(decoder, mime, false, hdr)
+		&& !(hdr && open_codec(decoder, mime, true, false))
+		&& !(hdr && open_codec(decoder, mime, false, false)))
+		goto error_surface;
+	apply_frame_rate(decoder);
+
+	ChiakiErrorCode err = chiaki_thread_create(&decoder->output_thread, android_chiaki_video_decoder_output_thread_func, decoder);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(decoder->log, "Failed to create output thread for AMediaCodec");
+		goto error_codec;
+	}
+
+	// A codec opened in the middle of a stream starts on whatever frame comes next,
+	// usually not a keyframe: ask the console for one (see video_sample).
+	decoder->need_idr = decoder->timestamp_cur > 0;
+	return true;
+
+error_codec:
+	AMediaCodec_delete(decoder->codec);
+	decoder->codec = NULL;
+
+error_surface:
+	ANativeWindow_release(decoder->window);
+	decoder->window = NULL;
+	return false;
+}
+
+/**
+ * The output thread hit a codec error and stopped. Tear the codec down and start a new
+ * one on the same window. Caller holds codec_mutex.
+ */
+static void recover_codec_locked(AndroidChiakiVideoDecoder *decoder)
+{
+	CHIAKI_LOGW(decoder->log, "Video decoder failed, starting a new one");
+	ANativeWindow *window = decoder->window;
+	if(window)
+		ANativeWindow_acquire(window); // kill_decoder_locked releases the decoder's reference
+	kill_decoder_locked(decoder);
+	if(!window)
+		return;
+	decoder->window = window;
+	start_codec_locked(decoder);
+}
+
 void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder, JNIEnv *env, jobject surface)
 {
 	chiaki_mutex_lock(&decoder->codec_mutex);
@@ -155,6 +216,10 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 		chiaki_mutex_unlock(&decoder->codec_mutex);
 		return;
 	}
+
+	// A codec that failed is not worth keeping for the new surface: start over.
+	if(decoder->codec && decoder->codec_failed)
+		kill_decoder_locked(decoder);
 
 	if(decoder->codec)
 	{
@@ -174,35 +239,13 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 	}
 
 	decoder->window = ANativeWindow_fromSurface(env, surface);
-
-	const char *mime = chiaki_codec_is_h265(decoder->target_codec) ? "video/hevc" : "video/avc";
-	CHIAKI_LOGI(decoder->log, "Initializing decoder with mime %s", mime);
-
-	bool hdr = chiaki_codec_is_hdr(decoder->target_codec);
-	decoder->output_transfer = 0;
-	if(!open_codec(decoder, mime, true, hdr)
-		&& !open_codec(decoder, mime, false, hdr)
-		&& !(hdr && open_codec(decoder, mime, true, false))
-		&& !(hdr && open_codec(decoder, mime, false, false)))
-		goto error_surface;
-	apply_frame_rate(decoder);
-
-	ChiakiErrorCode err = chiaki_thread_create(&decoder->output_thread, android_chiaki_video_decoder_output_thread_func, decoder);
-	if(err != CHIAKI_ERR_SUCCESS)
+	if(!decoder->window)
 	{
-		CHIAKI_LOGE(decoder->log, "Failed to create output thread for AMediaCodec");
-		goto error_codec;
+		// A Surface that was already released: nothing to decode into.
+		CHIAKI_LOGE(decoder->log, "Video surface has no native window");
+		goto beach;
 	}
-
-	goto beach;
-
-error_codec:
-	AMediaCodec_delete(decoder->codec);
-	decoder->codec = NULL;
-
-error_surface:
-	ANativeWindow_release(decoder->window);
-	decoder->window = NULL;
+	start_codec_locked(decoder);
 
 beach:
 	chiaki_mutex_unlock(&decoder->codec_mutex);
@@ -215,9 +258,25 @@ bool android_chiaki_video_decoder_video_sample(uint8_t *buf, size_t buf_size, vo
 	decoder->stats_bytes += buf_size;
 	chiaki_mutex_lock(&decoder->codec_mutex);
 
+	if(decoder->codec && decoder->codec_failed)
+	{
+		// At most once a second: a codec that fails again right away is not rebuilt
+		// on every frame.
+		uint64_t now = chiaki_time_now_monotonic_ms();
+		if(now - decoder->last_recover_ms < 1000)
+		{
+			r = false;
+			goto beach;
+		}
+		decoder->last_recover_ms = now;
+		recover_codec_locked(decoder);
+	}
+
 	if(!decoder->codec)
 	{
+		// Dropped: say so, so the frame is not taken as a reference.
 		CHIAKI_LOGE(decoder->log, "Received video data, but decoder is not initialized!");
+		r = false;
 		goto beach;
 	}
 
@@ -248,14 +307,23 @@ bool android_chiaki_video_decoder_video_sample(uint8_t *buf, size_t buf_size, vo
 			goto beach;
 		}
 		memcpy(codec_buf, buf, codec_sample_size);
-		media_status_t r = AMediaCodec_queueInputBuffer(decoder->codec, (size_t)codec_buf_index, 0, codec_sample_size, decoder->timestamp_cur++, 0); // timestamp just raised by 1 for maximum realtime
-		if(r != AMEDIA_OK)
+		// timestamp just raised by 1 for maximum realtime
+		media_status_t qr = AMediaCodec_queueInputBuffer(decoder->codec, (size_t)codec_buf_index, 0, codec_sample_size, decoder->timestamp_cur++, 0);
+		if(qr != AMEDIA_OK)
 		{
-			CHIAKI_LOGE(decoder->log, "AMediaCodec_queueInputBuffer() failed: %d", (int)r);
+			// The frame did not reach the decoder: must not count as a reference.
+			CHIAKI_LOGE(decoder->log, "AMediaCodec_queueInputBuffer() failed: %d", (int)qr);
+			r = false;
 		}
 		buf += codec_sample_size;
 		buf_size -= codec_sample_size;
+	}
 
+	if(decoder->need_idr)
+	{
+		// Fed, but reported as unusable once, which makes the receiver ask for a keyframe.
+		decoder->need_idr = false;
+		r = false;
 	}
 
 beach:
@@ -302,10 +370,7 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 		}
 		else
 		{
-			chiaki_mutex_lock(&decoder->codec_mutex);
-			bool shutdown = decoder->shutdown_output;
-			chiaki_mutex_unlock(&decoder->codec_mutex);
-			if(shutdown)
+			if(decoder->shutdown_output)
 			{
 				CHIAKI_LOGI(decoder->log, "Video Decoder Output Thread detected shutdown after reported error");
 				break;
@@ -315,6 +380,8 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 					&& status != AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED)
 			{
 				CHIAKI_LOGE(decoder->log, "Video decoder output error: %d", (int)status);
+				// video_sample() replaces the codec on the next frame.
+				decoder->codec_failed = true;
 				break;
 			}
 			if(status == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED)

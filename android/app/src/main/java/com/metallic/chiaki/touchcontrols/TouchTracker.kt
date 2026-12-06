@@ -39,6 +39,13 @@ class TouchTracker
 				}
 			}
 
+			// The system took the gesture: the stick or D-pad goes back to rest.
+			MotionEvent.ACTION_CANCEL ->
+			{
+				pointerId = null
+				currentPosition = null
+			}
+
 			MotionEvent.ACTION_MOVE ->
 			{
 				val pointerId = pointerId

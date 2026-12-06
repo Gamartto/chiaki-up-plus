@@ -112,7 +112,11 @@ static void android_chiaki_log_cb(ChiakiLogLevel level, const char *msg, void *u
 	JNIEnv *env = attach_thread_jni(&attached);
 	if(!env)
 		return;
-	E->CallVoidMethod(env, log->java_log, log->java_log_meth, (jint)level, jnistr_from_ascii(env, msg));
+	jobject msg_java = jnistr_from_ascii(env, msg);
+	E->CallVoidMethod(env, log->java_log, log->java_log_meth, (jint)level, msg_java);
+	clear_jni_exception(env);
+	if(msg_java)
+		E->DeleteLocalRef(env, msg_java);
 	detach_thread_jni(attached);
 }
 

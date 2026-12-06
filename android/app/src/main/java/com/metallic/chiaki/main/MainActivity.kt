@@ -21,6 +21,7 @@ import com.gameblabla.chiaki.common.*
 import com.gameblabla.chiaki.common.ext.putRevealExtra
 import com.gameblabla.chiaki.common.ext.viewModelFactory
 import com.gameblabla.chiaki.databinding.ActivityMainBinding
+import com.gameblabla.chiaki.lib.Codec
 import com.gameblabla.chiaki.lib.ConnectInfo
 import com.gameblabla.chiaki.lib.DiscoveryHost
 import com.gameblabla.chiaki.manualconsole.EditManualConsoleActivity
@@ -208,11 +209,16 @@ class MainActivity : AppCompatActivity()
 	override fun onStop()
 	{
 		super.onStop()
+		// Rotating while auto-connect wakes the console: the new screen starts it again.
+		if(isChangingConfigurations && autoConnectWaking && wakeRetryRunnable != null)
+			autoConnectAttempted = false
 		stopWakeWait()
-		// Leaving the list cancels a pending automatic connection.
+		// Leaving the list cancels a pending automatic connection; a rotation does not,
+		// the new screen tries again.
 		autoConnectRunnable?.let {
 			handler.removeCallbacks(it)
-			autoConnectAttempted = true
+			if(!isChangingConfigurations)
+				autoConnectAttempted = true
 		}
 		autoConnectRunnable = null
 		viewModel.discoveryManager.pause()
@@ -335,8 +341,9 @@ class MainActivity : AppCompatActivity()
 			return
 		}
 		val key = DisplayHostRecyclerViewAdapter.selectionKey(host)
-		// The first tap picks, a tap on the picked one connects.
-		if(key == selectedKey)
+		// A tap on the console shown in the pane (picked, or the first one) connects; a tap
+		// on another one picks it.
+		if(key == selectedHost()?.let { DisplayHostRecyclerViewAdapter.selectionKey(it) })
 			hostTriggered(host)
 		else
 		{
@@ -371,9 +378,12 @@ class MainActivity : AppCompatActivity()
 		val preferences = Preferences(this)
 		detail.detailVideoTextView.text = getString(R.string.host_detail_video_value,
 			getString(preferences.resolution.title), getString(preferences.fps.title))
-		val codec = getString(preferences.codec.title)
-		detail.detailCodecTextView.text = if(host.isPS5 && preferences.hdrMode != HdrMode.OFF)
-			getString(R.string.host_detail_hdr_suffix, codec) else codec
+		// The codec connecting will really ask for: HDR only where Auto finds support.
+		val requested = preferences.videoProfile(host.isPS5).codec
+		// A PS4 always streams H264, whatever the setting.
+		val base = if(!host.isPS5 || requested == Codec.CODEC_H264) "H264" else "H265"
+		detail.detailCodecTextView.text = if(requested == Codec.CODEC_H265_HDR)
+			getString(R.string.host_detail_hdr_suffix, base) else base
 		detail.detailLossTextView.setText(when(preferences.videoLossMode)
 		{
 			"show" -> R.string.video_loss_mode_short_show
@@ -463,6 +473,8 @@ class MainActivity : AppCompatActivity()
 			registered.find { it.registeredHost?.id == preferences.autoConnectHostId } ?: return
 		autoConnectAttempted = true
 		connectWithWake(target)
+		// True only while the console is being woken for this automatic connection.
+		autoConnectWaking = wakeRetryRunnable != null
 	}
 
 	private fun connectTo(host: DisplayHost)
@@ -523,8 +535,12 @@ class MainActivity : AppCompatActivity()
 		handler.postDelayed(tick, AUTO_CONNECT_POLL_S * 1000L)
 	}
 
+	// The wake countdown under way belongs to an automatic connection.
+	private var autoConnectWaking = false
+
 	private fun stopWakeWait()
 	{
+		autoConnectWaking = false
 		wakeRetryRunnable?.let { handler.removeCallbacks(it) }
 		wakeRetryRunnable = null
 		binding.autoConnectStatus.visibility = View.GONE

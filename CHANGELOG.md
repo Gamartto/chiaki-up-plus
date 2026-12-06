@@ -35,6 +35,20 @@ each entry says which upstream release it was rebased on.
   keeps the single list, where a tap connects as before.
 - Fixed the console menu: Auto-connect, Edit and Delete each ran a different action
   (Edit deleted the console).
+- Code review fixes:
+  - Library: stopping while connecting no longer leaves the congestion-control
+    thread running on freed memory; no crash or double free in the reorder queue
+    when encryption starts with packets waiting; the control socket is closed once
+    on cancel; a few leaks and a rare timed-wait error fixed.
+  - Video decoder: recovers from a codec error instead of freezing (at most once a
+    second), asks for a keyframe and sends the stream header again after a new
+    surface, never counts a dropped frame as decoded.
+  - App: the console screen switches between one and two panes on rotation (a
+    pending auto-connect survives it); the
+    touchpad tracks the second finger correctly; on-screen buttons and sticks are
+    released when a system gesture takes the touch; statistics after a reconnect,
+    registration log and duplicate handling, saving a manual console, settings
+    import fixed.
 
 ## 1.6.2
 

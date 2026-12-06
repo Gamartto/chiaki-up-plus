@@ -24,7 +24,6 @@ import io.reactivex.rxkotlin.Singles
 import io.reactivex.rxkotlin.addTo
 import io.reactivex.schedulers.Schedulers
 import okio.Buffer
-import okio.buffer
 import okio.source
 import java.io.File
 import java.io.IOException
@@ -178,8 +177,8 @@ fun importSettingsFromUri(activity: Activity, uri: Uri, disposable: CompositeDis
 	try
 	{
 		val inputStream = activity.contentResolver.openInputStream(uri) ?: throw IOException()
-		val buffer = inputStream.source().buffer()
-		val reader = JsonReader.of(buffer)
+		// Closed once read; only the parsed settings are kept.
+		val reader = inputStream.use { stream -> JsonReader.of(okio.Buffer().also { it.writeAll(stream.source()) }) }
 		val adapter = moshi().serializedSettingsAdapter()
 
 		var format: String? = null

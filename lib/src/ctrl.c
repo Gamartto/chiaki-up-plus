@@ -779,7 +779,7 @@ static ChiakiErrorCode ctrl_connect(ChiakiCtrl *ctrl)
 				CHIAKI_LOGI(session->log, "Ctrl requested to stop while connecting");
 			else
 				CHIAKI_LOGE(session->log, "Ctrl notif pipe signaled without should_stop during connect");
-			CHIAKI_SOCKET_CLOSE(sock);
+			// closed once below, at error:
 		}
 		else
 		{
