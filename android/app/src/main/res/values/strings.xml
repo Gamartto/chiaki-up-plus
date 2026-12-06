@@ -178,6 +178,12 @@
     <string name="quality_preset_quality">Quality: 1080p · 60 FPS · 30 Mbps</string>
     <string name="quality_preset_default">Default: 720p · 60 FPS · automatic bitrate</string>
     <string name="preferences_hdr_key" translatable="false">stream_hdr</string>
+    <string name="preferences_fsr_key" translatable="false">fsr_enabled</string>
+    <string name="preferences_fsr_title">FSR 1 upscaling</string>
+    <string name="preferences_fsr_summary">Upscales the video to the screen with AMD FidelityFX Super Resolution 1 instead of plain stretching. Sharper on large screens, uses more battery and adds a little latency. Off while HDR is in use. Applies from the next stream.</string>
+    <string name="preferences_fsr_sharpness_key" translatable="false">fsr_sharpness</string>
+    <string name="preferences_fsr_sharpness_title">FSR 1 sharpening</string>
+    <string name="preferences_fsr_sharpness_summary">0 is the sharpest; every 10 halves it. AMD suggests 2.</string>
     <string name="preferences_hdr_title">HDR (PS5 only)</string>
     <string name="preferences_hdr_off">Off</string>
     <string name="preferences_hdr_auto">When this screen supports it</string>

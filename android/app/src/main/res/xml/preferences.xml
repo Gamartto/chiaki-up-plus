@@ -65,6 +65,23 @@
             app:icon="@drawable/ic_codec"
             android:defaultValue="off" />
 
+        <SwitchPreference
+            app:key="@string/preferences_fsr_key"
+            app:title="@string/preferences_fsr_title"
+            app:summary="@string/preferences_fsr_summary"
+            app:icon="@drawable/ic_codec"
+            android:defaultValue="false" />
+
+        <androidx.preference.SeekBarPreference
+            app:key="@string/preferences_fsr_sharpness_key"
+            app:title="@string/preferences_fsr_sharpness_title"
+            app:summary="@string/preferences_fsr_sharpness_summary"
+            app:dependency="@string/preferences_fsr_key"
+            android:max="20"
+            app:min="0"
+            android:defaultValue="2"
+            app:showSeekBarValue="true" />
+
         <ListPreference
             app:key="@string/preferences_video_loss_mode_key"
             app:title="@string/preferences_video_loss_mode_title"

@@ -71,6 +71,10 @@
     <string name="stream_bitrate_reconnecting">Reconectando a %1$d Mbps…</string>
     <string name="preferences_codec_title_h265">H265 (solo PS5)</string>
     <string name="preferences_hdr_title">HDR (solo PS5)</string>
+    <string name="preferences_fsr_title">Escalado FSR 1</string>
+    <string name="preferences_fsr_summary">Escala el video a la pantalla con AMD FidelityFX Super Resolution 1 en lugar de estirarlo. Más nítido en pantallas grandes, consume más batería y añade algo de latencia. Se desactiva mientras se usa HDR. Se aplica desde el próximo stream.</string>
+    <string name="preferences_fsr_sharpness_title">Nitidez de FSR 1</string>
+    <string name="preferences_fsr_sharpness_summary">0 es lo más nítido; cada 10 la reduce a la mitad. AMD sugiere 2.</string>
     <string name="preferences_hdr_off">Desactivado</string>
     <string name="preferences_hdr_auto">Cuando la pantalla lo soporte</string>
     <string name="preferences_hdr_always">Siempre (para pruebas)</string>

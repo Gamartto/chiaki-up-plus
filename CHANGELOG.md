@@ -13,6 +13,13 @@ each entry says which upstream release it was rebased on.
   The statistics overlay shows whether the picture really is HDR10 or SDR. It applies
   from the next stream. The old "H265 HDR" codec choice becomes H265 with HDR set to
   Auto.
+- **FSR 1 upscaling**: new setting "Video and network" → FSR 1 upscaling (off by
+  default) with its sharpening strength. The video is upscaled to the size of the view
+  with AMD FidelityFX Super Resolution 1 (EASU + RCAS, MIT licence) instead of being
+  stretched by the compositor. It only works when the view is larger than the stream,
+  is skipped while HDR is in use, and falls back to the direct path if the GPU refuses
+  it. The statistics overlay shows "FSR" while it is active. Applies from the next
+  stream.
 
 ## 1.6.2
 

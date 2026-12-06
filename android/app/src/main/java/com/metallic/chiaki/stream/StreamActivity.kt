@@ -652,7 +652,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			-1L -> " · HDR ?"
 			else -> " · SDR"
 		}
-		val line = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs) + range
+		val fsr = if(viewModel.session.fsrActive) " · FSR" else ""
+		val line = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs) + range + fsr
 
 		// Second line only for diagnostics: the loss simulation armed, or verbose logging
 		// on. In an ordinary session the overlay stays one clean line, because these
