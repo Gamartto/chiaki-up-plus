@@ -21,6 +21,7 @@ import com.gameblabla.chiaki.common.*
 import com.gameblabla.chiaki.common.ext.putRevealExtra
 import com.gameblabla.chiaki.common.ext.viewModelFactory
 import com.gameblabla.chiaki.databinding.ActivityMainBinding
+import com.gameblabla.chiaki.lib.Codec
 import com.gameblabla.chiaki.lib.ConnectInfo
 import com.gameblabla.chiaki.lib.DiscoveryHost
 import com.gameblabla.chiaki.manualconsole.EditManualConsoleActivity
@@ -335,8 +336,9 @@ class MainActivity : AppCompatActivity()
 			return
 		}
 		val key = DisplayHostRecyclerViewAdapter.selectionKey(host)
-		// The first tap picks, a tap on the picked one connects.
-		if(key == selectedKey)
+		// A tap on the console shown in the pane (picked, or the first one) connects; a tap
+		// on another one picks it.
+		if(key == selectedHost()?.let { DisplayHostRecyclerViewAdapter.selectionKey(it) })
 			hostTriggered(host)
 		else
 		{
@@ -371,9 +373,11 @@ class MainActivity : AppCompatActivity()
 		val preferences = Preferences(this)
 		detail.detailVideoTextView.text = getString(R.string.host_detail_video_value,
 			getString(preferences.resolution.title), getString(preferences.fps.title))
-		val codec = getString(preferences.codec.title)
-		detail.detailCodecTextView.text = if(host.isPS5 && preferences.hdrMode != HdrMode.OFF)
-			getString(R.string.host_detail_hdr_suffix, codec) else codec
+		// The codec connecting will really ask for: HDR only where Auto finds support.
+		val requested = preferences.videoProfile(host.isPS5).codec
+		val base = if(requested == Codec.CODEC_H264) "H264" else "H265"
+		detail.detailCodecTextView.text = if(requested == Codec.CODEC_H265_HDR)
+			getString(R.string.host_detail_hdr_suffix, base) else base
 		detail.detailLossTextView.setText(when(preferences.videoLossMode)
 		{
 			"show" -> R.string.video_loss_mode_short_show

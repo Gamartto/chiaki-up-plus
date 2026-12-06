@@ -143,10 +143,13 @@ static void picture_damaged(ChiakiVideoReceiver *video_receiver)
 
 static void receive_packet(ChiakiVideoReceiver *video_receiver, ChiakiTakionAVPacket *packet)
 {
-	if(video_receiver->artificial_loss_every > 0)
+	// Read once: the setting can change from another thread while the stream runs, and
+	// a second read could see 0 and divide by it.
+	unsigned int loss_every = video_receiver->artificial_loss_every;
+	if(loss_every > 0)
 	{
 		video_receiver->artificial_loss_counter++;
-		if(video_receiver->artificial_loss_counter % video_receiver->artificial_loss_every == 0)
+		if(video_receiver->artificial_loss_counter % loss_every == 0)
 		{
 			CHIAKI_LOGD(video_receiver->log, "Artificial loss: dropping video packet %u",
 					video_receiver->artificial_loss_counter);

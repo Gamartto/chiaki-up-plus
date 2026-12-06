@@ -3,6 +3,8 @@
 package com.gameblabla.chiaki.manualconsole
 
 import android.content.Intent
+import android.util.Log
+import android.widget.Toast
 import android.os.Bundle
 import android.view.View
 import android.view.Window
@@ -55,8 +57,12 @@ class EditManualConsoleActivity: AppCompatActivity(), RevealActivity
 			})
 			.get(EditManualConsoleViewModel::class.java)
 
+		// Editing: Save waits for the console to load, or it would be added a second time.
+		if(viewModel.existingHost != null && viewModel.existingHost?.value == null)
+			binding.saveButton.isEnabled = false
 		viewModel.existingHost?.observe(this, Observer {
 			binding.hostEditText.setText(it.host)
+			binding.saveButton.isEnabled = true
 		})
 
 		viewModel.selectedRegisteredHost.observe(this, Observer {
@@ -98,9 +104,13 @@ class EditManualConsoleActivity: AppCompatActivity(), RevealActivity
 		binding.saveButton.isEnabled = false
 		viewModel.saveHost(host)
 			.observeOn(AndroidSchedulers.mainThread())
-			.subscribe {
+			.subscribe({
 				finish()
-			}
+			}, { error ->
+				Log.e("EditManualConsole", "Failed to save manual host", error)
+				binding.saveButton.isEnabled = true
+				Toast.makeText(this, error.message ?: error.toString(), Toast.LENGTH_LONG).show()
+			})
 			.addTo(disposable)
 	}
 }
