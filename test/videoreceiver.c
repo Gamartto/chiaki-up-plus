@@ -46,13 +46,17 @@ typedef struct
 	unsigned int reports;
 	ChiakiSeqNum16 report_start, report_end;
 	unsigned int requests;
+	unsigned int headers;
 } Harness;
 
 static bool on_sample(uint8_t *buf, size_t buf_size, void *user)
 {
 	Harness *h = user;
 	if(buf_size == sizeof(sample_header) && !memcmp(buf, sample_header, buf_size))
+	{
+		h->headers++;
 		return true;
+	}
 	if(h->decoder_refuses)
 		return false;
 	h->shown++;
@@ -285,6 +289,27 @@ static MunitResult test_late_and_impossible_packets(const MunitParameter params[
 	return MUNIT_OK;
 }
 
+// After the decoder refused a frame (it may be a brand new decoder), the stream header
+// goes out again right before the next keyframe, once.
+static MunitResult test_header_resent_after_refusal(const MunitParameter params[], void *user)
+{
+	Harness *h = harness_new(CHIAKI_LOSS_MODE_REPAIR);
+	send_frame(h, 1, keyframe);
+	unsigned int headers_at_start = h->headers;
+	munit_assert_uint(headers_at_start, ==, 1);
+	h->decoder_refuses = true;
+	send_frame(h, 2, delta);
+	h->decoder_refuses = false;
+	send_frame(h, 3, delta);
+	munit_assert_uint(h->headers, ==, headers_at_start);
+	send_frame(h, 4, keyframe);
+	munit_assert_uint(h->headers, ==, headers_at_start + 1);
+	send_frame(h, 5, keyframe);
+	munit_assert_uint(h->headers, ==, headers_at_start + 1);
+	harness_free(h);
+	return MUNIT_OK;
+}
+
 #define TEST(name, fn) { name, fn, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL }
 
 MunitTest tests_video_receiver[] = {
@@ -296,6 +321,7 @@ MunitTest tests_video_receiver[] = {
 	TEST("/show_only_reports", test_show_only_reports),
 	TEST("/fec_failure", test_frame_fec_cannot_repair),
 	TEST("/decoder_refusal", test_decoder_refusal_is_a_loss),
+	TEST("/header_resent_after_refusal", test_header_resent_after_refusal),
 	TEST("/late_and_impossible", test_late_and_impossible_packets),
 	{ NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL }
 };

@@ -9,6 +9,8 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 
+#include <chiaki/time.h>
+
 #include <string.h>
 #include <unistd.h>
 
@@ -37,13 +39,14 @@ ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *dec
 	decoder->output_transfer = 0;
 	decoder->codec_failed = false;
 	decoder->need_idr = false;
+	decoder->last_recover_ms = 0;
 	return chiaki_mutex_init(&decoder->codec_mutex, false);
 }
 
-// Caller must hold codec_mutex and gets it back held. The lock is dropped only
-// around the join, because the output thread needs it to read shutdown_output,
-// and the codec is deleted while holding it so video_sample() cannot be inside
-// a codec that no longer exists.
+// Caller must hold codec_mutex and keeps it throughout, join included: the output thread
+// never takes it (shutdown_output is atomic), and nobody else can start a second kill
+// of the same codec or use it while it goes away. The receiver thread can kill too now
+// (recovery in video_sample), so the lock must not be dropped half-way.
 static void kill_decoder_locked(AndroidChiakiVideoDecoder *decoder)
 {
 	decoder->shutdown_output = true;
@@ -58,9 +61,7 @@ static void kill_decoder_locked(AndroidChiakiVideoDecoder *decoder)
 
 	AMediaCodec_stop(decoder->codec);
 
-	chiaki_mutex_unlock(&decoder->codec_mutex);
 	chiaki_thread_join(&decoder->output_thread, NULL);
-	chiaki_mutex_lock(&decoder->codec_mutex);
 
 	AMediaCodec_delete(decoder->codec);
 	decoder->codec = NULL;
@@ -258,7 +259,18 @@ bool android_chiaki_video_decoder_video_sample(uint8_t *buf, size_t buf_size, vo
 	chiaki_mutex_lock(&decoder->codec_mutex);
 
 	if(decoder->codec && decoder->codec_failed)
+	{
+		// At most once a second: a codec that fails again right away is not rebuilt
+		// on every frame.
+		uint64_t now = chiaki_time_now_monotonic_ms();
+		if(now - decoder->last_recover_ms < 1000)
+		{
+			r = false;
+			goto beach;
+		}
+		decoder->last_recover_ms = now;
 		recover_codec_locked(decoder);
+	}
 
 	if(!decoder->codec)
 	{
@@ -358,10 +370,7 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 		}
 		else
 		{
-			chiaki_mutex_lock(&decoder->codec_mutex);
-			bool shutdown = decoder->shutdown_output;
-			chiaki_mutex_unlock(&decoder->codec_mutex);
-			if(shutdown)
+			if(decoder->shutdown_output)
 			{
 				CHIAKI_LOGI(decoder->log, "Video Decoder Output Thread detected shutdown after reported error");
 				break;

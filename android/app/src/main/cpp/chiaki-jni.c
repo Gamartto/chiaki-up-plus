@@ -691,7 +691,7 @@ static void android_discovery_service_cb(ChiakiDiscoveryHost *hosts, size_t host
 
 		E->SetObjectArrayElement(env, r, i, o);
 		// The array holds it now; without this each update keeps every host's object
-		// and strings alive until the thread detaches.
+		// alive until the thread detaches (its strings still are, until then).
 		E->DeleteLocalRef(env, o);
 	}
 

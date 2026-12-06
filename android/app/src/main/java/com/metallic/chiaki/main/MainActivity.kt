@@ -210,10 +210,12 @@ class MainActivity : AppCompatActivity()
 	{
 		super.onStop()
 		stopWakeWait()
-		// Leaving the list cancels a pending automatic connection.
+		// Leaving the list cancels a pending automatic connection; a rotation does not,
+		// the new screen tries again.
 		autoConnectRunnable?.let {
 			handler.removeCallbacks(it)
-			autoConnectAttempted = true
+			if(!isChangingConfigurations)
+				autoConnectAttempted = true
 		}
 		autoConnectRunnable = null
 		viewModel.discoveryManager.pause()
@@ -375,7 +377,8 @@ class MainActivity : AppCompatActivity()
 			getString(preferences.resolution.title), getString(preferences.fps.title))
 		// The codec connecting will really ask for: HDR only where Auto finds support.
 		val requested = preferences.videoProfile(host.isPS5).codec
-		val base = if(requested == Codec.CODEC_H264) "H264" else "H265"
+		// A PS4 always streams H264, whatever the setting.
+		val base = if(!host.isPS5 || requested == Codec.CODEC_H264) "H264" else "H265"
 		detail.detailCodecTextView.text = if(requested == Codec.CODEC_H265_HDR)
 			getString(R.string.host_detail_hdr_suffix, base) else base
 		detail.detailLossTextView.setText(when(preferences.videoLossMode)

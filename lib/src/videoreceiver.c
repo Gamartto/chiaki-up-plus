@@ -43,6 +43,7 @@ CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receive
 	video_receiver->idr_request_last_ms = 0;
 	video_receiver->idr_requests = 0;
 	video_receiver->fec_failures = 0;
+	video_receiver->header_resend = false;
 	video_receiver->frame_gaps = 0;
 	video_receiver->last_recovery_ms = 0;
 	video_receiver->keyframes_seen = 0;
@@ -370,10 +371,18 @@ static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *vi
 	}
 	else if(video_receiver->session->video_sample_cb)
 	{
+		if(keyframe && video_receiver->header_resend && video_receiver->profile_cur >= 0)
+		{
+			ChiakiVideoProfile *profile = video_receiver->profiles + video_receiver->profile_cur;
+			CHIAKI_LOGI(video_receiver->log, "Sending the stream header again before the keyframe");
+			video_receiver->session->video_sample_cb(profile->header, profile->header_sz, video_receiver->session->video_sample_cb_user);
+			video_receiver->header_resend = false;
+		}
 		bool cb_succ = video_receiver->session->video_sample_cb(frame, frame_size, video_receiver->session->video_sample_cb_user);
 		if(!cb_succ)
 		{
 			succ = false;
+			video_receiver->header_resend = true;
 			CHIAKI_LOGW(video_receiver->log, "Video callback did not process frame successfully.");
 			picture_damaged(video_receiver);
 		}

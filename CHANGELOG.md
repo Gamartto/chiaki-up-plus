@@ -40,9 +40,11 @@ each entry says which upstream release it was rebased on.
     thread running on freed memory; no crash or double free in the reorder queue
     when encryption starts with packets waiting; the control socket is closed once
     on cancel; a few leaks and a rare timed-wait error fixed.
-  - Video decoder: recovers from a codec error instead of freezing, asks for a
-    keyframe after a new surface, never counts a dropped frame as decoded.
-  - App: the console screen switches between one and two panes on rotation; the
+  - Video decoder: recovers from a codec error instead of freezing (at most once a
+    second), asks for a keyframe and sends the stream header again after a new
+    surface, never counts a dropped frame as decoded.
+  - App: the console screen switches between one and two panes on rotation (a
+    pending auto-connect survives it); the
     touchpad tracks the second finger correctly; on-screen buttons and sticks are
     released when a system gesture takes the touch; statistics after a reconnect,
     registration log and duplicate handling, saving a manual console, settings

@@ -20,7 +20,9 @@ typedef struct android_chiaki_video_decoder_t
 	ANativeWindow *window;
 	uint64_t timestamp_cur;
 	ChiakiThread output_thread;
-	bool shutdown_output;
+	// Read by the output thread without codec_mutex, so the mutex can stay held across
+	// the join in kill_decoder_locked().
+	_Atomic bool shutdown_output;
 	int32_t target_width;
 	int32_t target_height;
 	ChiakiCodec target_codec;
@@ -39,6 +41,7 @@ typedef struct android_chiaki_video_decoder_t
 	_Atomic bool codec_failed;
 	// A codec was (re)created mid-stream: the next sample asks for a keyframe. Under codec_mutex.
 	bool need_idr;
+	uint64_t last_recover_ms; // under codec_mutex
 } AndroidChiakiVideoDecoder;
 
 ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *decoder, ChiakiLog *log, int32_t target_width, int32_t target_height, ChiakiCodec codec, uint32_t fps);
