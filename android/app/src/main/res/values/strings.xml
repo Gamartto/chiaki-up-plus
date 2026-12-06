@@ -181,7 +181,7 @@
     <string name="preferences_screenshot_key" translatable="false">screenshot_enabled</string>
     <string name="preferences_screenshot_mode_key" translatable="false">screenshot_mode</string>
     <string name="preferences_screenshot_title">Also save console screenshots here</string>
-    <string name="preferences_screenshot_summary">When the Create (Share) button is used for a screenshot, from any controller or the on-screen controls, a copy of the picture is saved on this device in Pictures/Chiaki. The console still takes its own. Applies immediately.</string>
+    <string name="preferences_screenshot_summary">When the Create (Share) button is used for a screenshot, from any controller or the on-screen controls, a copy of the picture is saved on this device in Pictures/Chiaki. The console still takes its own. With HDR on, the copy is SDR and may look duller. Applies immediately.</string>
     <string name="preferences_screenshot_mode_title">Screenshot button</string>
     <string name="preferences_screenshot_mode_hold">Hold Create (console default)</string>
     <string name="preferences_screenshot_mode_press">Press Create (console set to easy screenshots)</string>

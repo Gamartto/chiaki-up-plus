@@ -72,7 +72,7 @@
     <string name="preferences_codec_title_h265">H265 (solo PS5)</string>
     <string name="preferences_hdr_title">HDR (solo PS5)</string>
     <string name="preferences_screenshot_title">Guardar también las capturas de la consola aquí</string>
-    <string name="preferences_screenshot_summary">Cuando se usa el botón Create (Share) para una captura, desde cualquier mando o los controles en pantalla, se guarda una copia de la imagen en este dispositivo, en Imágenes/Chiaki. La consola sigue tomando la suya. Se aplica al instante.</string>
+    <string name="preferences_screenshot_summary">Cuando se usa el botón Create (Share) para una captura, desde cualquier mando o los controles en pantalla, se guarda una copia de la imagen en este dispositivo, en Imágenes/Chiaki. La consola sigue tomando la suya. Con HDR activo, la copia queda en SDR y puede verse más apagada. Se aplica al instante.</string>
     <string name="preferences_screenshot_mode_title">Botón de captura</string>
     <string name="preferences_screenshot_mode_hold">Mantener Create (por defecto en la consola)</string>
     <string name="preferences_screenshot_mode_press">Pulsar Create (consola con capturas fáciles)</string>
