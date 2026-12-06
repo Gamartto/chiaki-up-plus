@@ -27,7 +27,9 @@ class ScreenshotTrigger(var mode: Mode, private val holdMs: Long = HOLD_MS)
 
 	companion object
 	{
-		const val HOLD_MS = 500L
+		// Sony only says "press and hold"; about a second keeps a quick press (which opens
+		// the Create menu on the console) from counting as a screenshot here.
+		const val HOLD_MS = 1000L
 	}
 
 	private var downMs: Long? = null
