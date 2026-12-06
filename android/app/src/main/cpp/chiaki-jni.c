@@ -127,6 +127,15 @@ JNIEnv *attach_thread_jni(bool *attached)
 	return NULL;
 }
 
+void clear_jni_exception(JNIEnv *env)
+{
+	if(E->ExceptionCheck(env))
+	{
+		E->ExceptionDescribe(env);
+		E->ExceptionClear(env);
+	}
+}
+
 void detach_thread_jni(bool attached)
 {
 	if(attached)
@@ -257,6 +266,7 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 			break;
 	}
 
+	clear_jni_exception(env);
 	detach_thread_jni(attached);
 }
 
@@ -264,6 +274,11 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 {
 	AndroidChiakiSession *session = NULL;
 	ChiakiLog *log = malloc(sizeof(ChiakiLog));
+	if(!log)
+	{
+		E->SetIntField(env, result, E->GetFieldID(env, E->GetObjectClass(env, result), "errorCode", "I"), (jint)CHIAKI_ERR_MEMORY);
+		return;
+	}
 	const char *log_file = log_file_str ? E->GetStringUTFChars(env, log_file_str, NULL) : NULL;
 	android_chiaki_file_log_init(log, log_verbose ? CHIAKI_LOG_ALL : (CHIAKI_LOG_ALL & ~CHIAKI_LOG_VERBOSE), log_file);
 	if(log_file)
@@ -675,9 +690,14 @@ static void android_discovery_service_cb(ChiakiDiscoveryHost *hosts, size_t host
 				jnistr_from_ascii(env, host->running_app_name));
 
 		E->SetObjectArrayElement(env, r, i, o);
+		// The array holds it now; without this each update keeps every host's object
+		// and strings alive until the thread detaches.
+		E->DeleteLocalRef(env, o);
 	}
 
 	E->CallVoidMethod(env, service->java_service, service->java_service_hosts_updated_meth, r);
+	clear_jni_exception(env);
+	E->DeleteLocalRef(env, r);
 
 	detach_thread_jni(attached);
 }
@@ -889,6 +909,7 @@ static void android_chiaki_regist_cb(ChiakiRegistEvent *event, void *user)
 
 	if(java_event)
 		E->CallVoidMethod(env, regist->java_regist, regist->java_regist_event_meth, java_event);
+	clear_jni_exception(env);
 
 	detach_thread_jni(attached);
 }

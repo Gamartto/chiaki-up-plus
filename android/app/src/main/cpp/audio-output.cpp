@@ -233,8 +233,8 @@ void AudioOutput::onErrorAfterClose(oboe::AudioStream *failed, oboe::Result erro
 {
 	// A route change shows up here with the old stream already closed. Rebuild so
 	// audio keeps flowing to whatever device is active now.
-	if(!stopping.load())
-		CHIAKI_LOGI(log, "Oboe closed the stream after an error (%s), reopening",
-			oboe::convertToText(error));
+	// Nothing logged here: this runs on an Oboe thread that can race with the session
+	// freeing the log. Reopen() logs under stream_mutex after checking `stopping`.
+	(void)error;
 	Reopen(failed);
 }

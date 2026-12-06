@@ -34,6 +34,11 @@ typedef struct android_chiaki_video_decoder_t
 	// Transfer function the decoder reports for its output (MediaFormat COLOR_TRANSFER_*):
 	// 0 until known, -1 not reported, 3 SDR, 6 PQ (HDR10), 7 HLG. Shown by the overlay.
 	_Atomic int32_t output_transfer;
+	// Set by the output thread when the codec reports an error and the thread stops;
+	// video_sample() then replaces the codec.
+	_Atomic bool codec_failed;
+	// A codec was (re)created mid-stream: the next sample asks for a keyframe. Under codec_mutex.
+	bool need_idr;
 } AndroidChiakiVideoDecoder;
 
 ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *decoder, ChiakiLog *log, int32_t target_width, int32_t target_height, ChiakiCodec codec, uint32_t fps);
