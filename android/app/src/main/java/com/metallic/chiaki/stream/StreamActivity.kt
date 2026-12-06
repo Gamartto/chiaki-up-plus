@@ -648,7 +648,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		{
 			6L -> " · HDR10"
 			7L -> " · HLG"
-			0L -> " · HDR?"
+			0L -> " · HDR…"
+			-1L -> " · HDR (not reported)"
 			else -> " · SDR"
 		}
 		val line = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs) + range

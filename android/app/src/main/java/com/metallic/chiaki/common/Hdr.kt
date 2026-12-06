@@ -54,8 +54,11 @@ object HdrPolicy
 
 object HdrSupport
 {
-	/** True if the main display shows HDR10 and a decoder handles HEVC Main10. */
-	fun isSupported(context: Context): Boolean = displaySupportsHdr10(context) && decoderSupportsMain10()
+	/** True if the main display shows HDR10 and a hardware decoder handles HEVC Main10. */
+	fun isSupported(context: Context): Boolean = displaySupportsHdr10(context) && hardwareMain10
+
+	// The codec list does not change while the app runs, and reading it takes a while.
+	private val hardwareMain10 by lazy { decoderSupportsMain10() }
 
 	fun displaySupportsHdr10(context: Context): Boolean
 	{
@@ -64,7 +67,8 @@ object HdrSupport
 		val types: IntArray = try
 		{
 			if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-				display.mode.supportedHdrTypes
+				// the mode lists what the panel can do; isHdr also drops what the user turned off
+				if(display.isHdr) display.mode.supportedHdrTypes else IntArray(0)
 			else
 				@Suppress("DEPRECATION")
 				display.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)
@@ -79,8 +83,11 @@ object HdrSupport
 
 	fun decoderSupportsMain10(): Boolean = try
 	{
+		// Hardware only: the software HEVC decoder handles Main10 almost everywhere, but
+		// the stream uses the hardware one, which may not.
 		MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-			!info.isEncoder && info.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) } &&
+			!info.isEncoder && info.isHardwareAccelerated && !info.isSoftwareOnly && !info.isAlias &&
+				info.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) } &&
 				info.getCapabilitiesForType("video/hevc").profileLevels.any {
 					it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 ||
 						it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10

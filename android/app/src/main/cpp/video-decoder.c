@@ -96,7 +96,7 @@ static void apply_frame_rate(AndroidChiakiVideoDecoder *decoder)
 		CHIAKI_LOGW(decoder->log, "Failed to set the surface frame rate");
 }
 
-// Creates, configures and starts decoder->codec. Low latency keys and HDR colour keys are
+// Creates, configures and starts decoder->codec. Low latency keys and the HDR profile are
 // hints; if a decoder rejects them the caller tries again without.
 static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, bool low_latency, bool hdr_hints)
 {
@@ -120,13 +120,10 @@ static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, boo
 	}
 	if(hdr_hints)
 	{
-		// What the console sends when HDR is negotiated: HEVC Main10, BT.2020, PQ, limited
-		// range. The bitstream says the same, but some decoders only pick a 10-bit output
-		// path and tag the surface as HDR when told up front.
+		// Main10 so the decoder sets up a 10-bit path from the start. No colour keys: the
+		// console may still send SDR (HDR off on the console, or an SDR game), and the
+		// colour description in the bitstream has to win then.
 		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_PROFILE, 2); // HEVCProfileMain10
-		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_COLOR_STANDARD, 6); // COLOR_STANDARD_BT2020
-		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_COLOR_TRANSFER, 6); // COLOR_TRANSFER_ST2084
-		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_COLOR_RANGE, 2); // COLOR_RANGE_LIMITED
 	}
 
 	media_status_t r = AMediaCodec_configure(decoder->codec, format, decoder->window, NULL, 0);
@@ -269,6 +266,7 @@ beach:
 static void *android_chiaki_video_decoder_output_thread_func(void *user)
 {
 	AndroidChiakiVideoDecoder *decoder = user;
+	bool transfer_checked = false;
 
 	while(1)
 	{
@@ -279,6 +277,23 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 			AMediaCodec_releaseOutputBuffer(decoder->codec, (size_t)status, info.size != 0);
 			if(info.size != 0)
 				decoder->stats_frames++;
+			// Not every decoder announces the colour in a format change; ask once the
+			// first picture is out. -1 means the decoder does not report it at all.
+			if(info.size != 0 && !transfer_checked)
+			{
+				transfer_checked = true;
+				if(decoder->output_transfer == 0)
+				{
+					AMediaFormat *format = AMediaCodec_getOutputFormat(decoder->codec);
+					int32_t transfer = 0;
+					if(format && AMediaFormat_getInt32(format, AMEDIAFORMAT_KEY_COLOR_TRANSFER, &transfer) && transfer > 0)
+						decoder->output_transfer = transfer;
+					else
+						decoder->output_transfer = -1;
+					if(format)
+						AMediaFormat_delete(format);
+				}
+			}
 			if(info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM)
 			{
 				CHIAKI_LOGI(decoder->log, "AMediaCodec reported EOS");

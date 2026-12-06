@@ -32,7 +32,7 @@ typedef struct android_chiaki_video_decoder_t
 	_Atomic uint64_t stats_frames; // frames released to the surface
 	int32_t target_fps;
 	// Transfer function the decoder reports for its output (MediaFormat COLOR_TRANSFER_*):
-	// 0 until known, 3 SDR, 6 PQ (HDR10), 7 HLG. Shown by the diagnostics overlay.
+	// 0 until known, -1 not reported, 3 SDR, 6 PQ (HDR10), 7 HLG. Shown by the overlay.
 	_Atomic int32_t output_transfer;
 } AndroidChiakiVideoDecoder;
 
