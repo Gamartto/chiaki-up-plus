@@ -124,6 +124,12 @@ class FsrRenderer private constructor(
 		}
 	}
 
+	/** A new session feeds the same input: its frame times start again from zero. */
+	fun newStream()
+	{
+		handler.post { lastTimestamp = Long.MIN_VALUE }
+	}
+
 	/** Stops drawing and frees everything. Blocks until the GL thread is done with [output]. */
 	fun release()
 	{
