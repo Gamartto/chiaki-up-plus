@@ -60,128 +60,128 @@
 
     </com.gameblabla.chiaki.touchcontrols.TouchMappingLayout>
 
+    <!-- Stream menu: a panel on the right over the video (hybrid style). The rest of the
+         overlay lets touches through to the game. -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+        <ScrollView
+            android:id="@+id/streamMenuPanel"
+            android:layout_width="340dp"
+            android:layout_height="0dp"
+            app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent"
-            android:orientation="vertical"
-            android:background="@color/stream_overlay_background"
-            android:padding="8dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:background="@drawable/bg_stream_menu_panel"
+            android:fillViewport="true"
             android:clickable="true"
             android:focusable="false">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="16dp">
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/onScreenControlsSwitch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/stream_on_screen_controls"
-                app:switchPadding="8dp"
-                android:layout_marginLeft="8dp"
-                android:textColor="@color/stream_text"/>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/touchpadOnlySwitch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:text="@string/stream_touchpad_only"
-                android:textColor="@color/stream_text"
-                app:switchPadding="8dp" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/stream_menu_title"
+                        android:textColor="@color/on_surface"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/statsSwitch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:text="@string/stream_stats_label"
-                android:textColor="@color/stream_text"
-                app:switchPadding="8dp" />
-            </LinearLayout>
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/streamMenuCloseButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:src="@drawable/ic_close"
+                        app:tint="@color/on_surface"
+                        android:contentDescription="@string/stream_menu_close"
+                        android:background="?android:attr/selectableItemBackgroundBorderless" />
+                </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                android:id="@+id/touchMappingButton"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="@string/stream_touch_mapping_label"
-                android:textColor="@color/stream_text"
-                app:strokeColor="@color/stream_text" />
-
-                <com.google.android.material.button.MaterialButton
-                android:id="@+id/psButtonButton"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="@string/stream_ps_button_label"
-                android:textColor="@color/stream_text"
-                app:strokeColor="@color/stream_text" />
-
-                <com.google.android.material.button.MaterialButton
-                android:id="@+id/bitrateButton"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="@string/stream_bitrate_label"
-                android:textColor="@color/stream_text"
-                app:strokeColor="@color/stream_text" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/stream_menu_display"
+                    android:textColor="@color/on_surface_muted"
+                    android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/displayModeToggle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                app:singleSelection="true"
-                app:selectionRequired="true"
-                app:checkedButton="@id/display_mode_normal_button">
+                    android:id="@+id/displayModeToggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    app:singleSelection="true"
+                    app:selectionRequired="true"
+                    app:checkedButton="@id/display_mode_normal_button">
+
+                    <com.google.android.material.button.MaterialButton
+                        style="@style/StreamMenu.ModeButton"
+                        android:id="@+id/display_mode_normal_button"
+                        app:icon="@drawable/ic_display_normal" />
+                    <com.google.android.material.button.MaterialButton
+                        style="@style/StreamMenu.ModeButton"
+                        android:id="@+id/display_mode_zoom_button"
+                        app:icon="@drawable/ic_display_zoom" />
+                    <com.google.android.material.button.MaterialButton
+                        style="@style/StreamMenu.ModeButton"
+                        android:id="@+id/display_mode_stretch_button"
+                        app:icon="@drawable/ic_display_stretch" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/onScreenControlsSwitch"
+                    style="@style/StreamMenu.Switch"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/stream_on_screen_controls" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/touchpadOnlySwitch"
+                    style="@style/StreamMenu.Switch"
+                    android:text="@string/stream_touchpad_only" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/statsSwitch"
+                    style="@style/StreamMenu.Switch"
+                    android:text="@string/stream_stats_label" />
+
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:minHeight="8dp" />
 
                 <com.google.android.material.button.MaterialButton
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:id="@+id/display_mode_normal_button"
-                    android:layout_width="60dp"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_display_normal"
-                    app:iconTint="@color/stream_material_button_icon_tint"
-                    app:strokeColor="@color/stream_text"/>
-                <com.google.android.material.button.MaterialButton
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:id="@+id/display_mode_zoom_button"
-                    android:layout_width="60dp"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_display_zoom"
-                    app:iconTint="@color/stream_material_button_icon_tint"
-                    app:strokeColor="@color/stream_text"/>
-                <com.google.android.material.button.MaterialButton
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:id="@+id/display_mode_stretch_button"
-                    android:layout_width="60dp"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_display_stretch"
-                    app:iconTint="@color/stream_material_button_icon_tint"
-                    app:strokeColor="@color/stream_text"/>
+                    android:id="@+id/touchMappingButton"
+                    style="@style/StreamMenu.Button"
+                    android:text="@string/stream_touch_mapping_label" />
 
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/psButtonButton"
+                    style="@style/StreamMenu.Button"
+                    android:text="@string/stream_ps_button_label" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/bitrateButton"
+                    style="@style/StreamMenu.Button"
+                    android:text="@string/stream_bitrate_label" />
             </LinearLayout>
-        </LinearLayout>
+        </ScrollView>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

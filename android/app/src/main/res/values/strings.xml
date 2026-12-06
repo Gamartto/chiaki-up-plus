@@ -188,6 +188,23 @@
     <string name="preferences_touch_mapping_edit_title">Edit touch profiles</string>
     <string name="preferences_touch_mapping_edit_summary">Draw the zones, pick their buttons and choose the profile in use.</string>
     <string name="stream_touch_mapping_label">Touch map</string>
+    <string name="display_host_options">Console options</string>
+    <string name="host_detail_video">Video</string>
+    <string name="host_detail_codec">Codec</string>
+    <string name="host_detail_loss">Lost frames</string>
+    <string name="host_detail_connect">Connect</string>
+    <string name="host_detail_options">Options</string>
+    <string name="host_detail_registered">registered</string>
+    <string name="host_detail_unregistered">not registered</string>
+    <string name="host_detail_manual">added by hand</string>
+    <string name="host_detail_video_value" translatable="false">%1$s · %2$s</string>
+    <string name="host_detail_hdr_suffix" translatable="false">%1$s · HDR</string>
+    <string name="video_loss_mode_short_show">Show</string>
+    <string name="video_loss_mode_short_repair">Repair</string>
+    <string name="video_loss_mode_short_freeze">Freeze</string>
+    <string name="stream_menu_title">Menu</string>
+    <string name="stream_menu_display">Display</string>
+    <string name="stream_menu_close">Close menu</string>
     <string name="touch_mapping_off">Off</string>
     <string name="touch_mapping_default_name">My profile</string>
     <string name="touch_mapping_new_profile">New profile</string>

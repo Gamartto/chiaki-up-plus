@@ -44,6 +44,19 @@ class DisplayHostRecyclerViewAdapter(
 			diff.dispatchUpdatesTo(this)
 		}
 
+	/**
+	 * The console shown in the detail pane (landscape), drawn with the accent outline.
+	 * Matched by [selectionKey], since a discovered console changes as its state does.
+	 */
+	var selectedKey: String? = null
+		set(value)
+		{
+			if(field == value)
+				return
+			field = value
+			notifyItemRangeChanged(0, itemCount)
+		}
+
 	class ViewHolder(val binding: ItemDisplayHostBinding): RecyclerView.ViewHolder(binding.root)
 
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int)
@@ -69,26 +82,12 @@ class DisplayHostRecyclerViewAdapter(
 						id)
 				else
 					""
-			it.bottomInfoTextView.text = (host as? DiscoveredDisplayHost)?.discoveredHost?.let { discoveredHost ->
-				if(discoveredHost.runningAppName != null || discoveredHost.runningAppTitleid != null)
-					context.getString(R.string.display_host_app_title_id, discoveredHost.runningAppName ?: "", discoveredHost.runningAppTitleid ?: "")
-				else
-					""
-			} ?: ""
+			it.bottomInfoTextView.text = appInfo(context, host)
+			it.bottomInfoTextView.isVisible = it.bottomInfoTextView.text.isNotEmpty()
+			it.idTextView.isVisible = it.idTextView.text.isNotEmpty()
 			it.discoveredIndicatorLayout.visibility = if(host is DiscoveredDisplayHost) View.VISIBLE else View.GONE
-			it.stateIndicatorImageView.setImageResource(
-				when
-				{
-					host is DiscoveredDisplayHost -> when(host.discoveredHost.state)
-					{
-						DiscoveryHost.State.STANDBY -> if(host.isPS5) R.drawable.ic_console_ps5_standby else R.drawable.ic_console_standby
-						DiscoveryHost.State.READY -> if(host.isPS5) R.drawable.ic_console_ps5_ready else R.drawable.ic_console_ready
-						else -> if(host.isPS5) R.drawable.ic_console_ps5 else R.drawable.ic_console
-					}
-					host.isPS5 -> R.drawable.ic_console_ps5
-					else -> R.drawable.ic_console
-				}
-			)
+			it.stateIndicatorImageView.setImageResource(consoleIcon(host))
+			it.root.isActivated = selectedKey != null && selectionKey(host) == selectedKey
 			it.root.setOnClickListener { clickCallback(host) }
 
 			val canWakeup = host.registeredHost != null
@@ -96,26 +95,7 @@ class DisplayHostRecyclerViewAdapter(
 			if(canWakeup || canEditDelete)
 			{
 				it.menuButton.isVisible = true
-				it.menuButton.setOnClickListener { _ ->
-					val menu = PopupMenu(context, it.menuButton)
-					menu.menuInflater.inflate(R.menu.display_host, menu.menu)
-					menu.menu.findItem(R.id.action_wakeup).isVisible = canWakeup
-					menu.menu.findItem(R.id.action_autoconnect).isVisible = canWakeup
-					menu.menu.findItem(R.id.action_edit).isVisible = canEditDelete
-					menu.menu.findItem(R.id.action_delete).isVisible = canEditDelete
-					menu.setOnMenuItemClickListener { menuItem ->
-						when(menuItem.itemId)
-						{
-							R.id.action_wakeup -> wakeupCallback(host)
-							R.id.action_autoconnect -> autoConnectCallback(host)
-							R.id.action_edit -> editCallback(host)
-							R.id.action_delete -> deleteCallback(host)
-							else -> return@setOnMenuItemClickListener false
-						}
-						true
-					}
-					menu.show()
-				}
+				it.menuButton.setOnClickListener { _ -> showMenu(it.menuButton, host) }
 			}
 			else
 			{
@@ -123,5 +103,68 @@ class DisplayHostRecyclerViewAdapter(
 				it.menuButton.setOnClickListener(null)
 			}
 		}
+	}
+
+	/** True if the console has anything in its menu. */
+	fun hasMenu(host: DisplayHost) = host.registeredHost != null || host is ManualDisplayHost
+
+	/** The console's menu (wake up, auto-connect, edit, delete), from the card or the detail pane. */
+	fun showMenu(anchor: View, host: DisplayHost)
+	{
+		val canWakeup = host.registeredHost != null
+		val canEditDelete = host is ManualDisplayHost
+		if(!canWakeup && !canEditDelete)
+			return
+		val menu = PopupMenu(anchor.context, anchor)
+		menu.menuInflater.inflate(R.menu.display_host, menu.menu)
+		menu.menu.findItem(R.id.action_wakeup).isVisible = canWakeup
+		menu.menu.findItem(R.id.action_autoconnect).isVisible = canWakeup
+		menu.menu.findItem(R.id.action_edit).isVisible = canEditDelete
+		menu.menu.findItem(R.id.action_delete).isVisible = canEditDelete
+		menu.setOnMenuItemClickListener { menuItem ->
+			when(menuItem.itemId)
+			{
+				R.id.action_wakeup -> wakeupCallback(host)
+				R.id.action_autoconnect -> autoConnectCallback(host)
+				R.id.action_edit -> editCallback(host)
+				R.id.action_delete -> deleteCallback(host)
+				else -> return@setOnMenuItemClickListener false
+			}
+			true
+		}
+		menu.show()
+	}
+
+	companion object
+	{
+		/**
+		 * Stable identity of a list entry across discovery updates. By entry, not by
+		 * console: two manual entries (e.g. LAN and WAN) for one console stay apart.
+		 */
+		fun selectionKey(host: DisplayHost): String = when(host)
+		{
+			is ManualDisplayHost -> "manual:" + host.manualHost.id
+			is DiscoveredDisplayHost -> "disc:" + (host.discoveredHost.hostId ?: host.discoveredHost.hostAddr ?: "")
+		}
+
+		fun consoleIcon(host: DisplayHost): Int = when
+		{
+			host is DiscoveredDisplayHost -> when(host.discoveredHost.state)
+			{
+				DiscoveryHost.State.STANDBY -> if(host.isPS5) R.drawable.ic_console_ps5_standby else R.drawable.ic_console_standby
+				DiscoveryHost.State.READY -> if(host.isPS5) R.drawable.ic_console_ps5_ready else R.drawable.ic_console_ready
+				else -> if(host.isPS5) R.drawable.ic_console_ps5 else R.drawable.ic_console
+			}
+			host.isPS5 -> R.drawable.ic_console_ps5
+			else -> R.drawable.ic_console
+		}
+
+		fun appInfo(context: android.content.Context, host: DisplayHost): String =
+			(host as? DiscoveredDisplayHost)?.discoveredHost?.let { discoveredHost ->
+				if(discoveredHost.runningAppName != null || discoveredHost.runningAppTitleid != null)
+					context.getString(R.string.display_host_app_title_id, discoveredHost.runningAppName ?: "", discoveredHost.runningAppTitleid ?: "")
+				else
+					""
+			} ?: ""
 	}
 }
