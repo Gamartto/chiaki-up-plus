@@ -34,6 +34,7 @@ ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *dec
 	decoder->stats_bytes = 0;
 	decoder->stats_frames = 0;
 	decoder->target_fps = (int32_t)fps;
+	decoder->output_transfer = 0;
 	return chiaki_mutex_init(&decoder->codec_mutex, false);
 }
 
@@ -95,9 +96,9 @@ static void apply_frame_rate(AndroidChiakiVideoDecoder *decoder)
 		CHIAKI_LOGW(decoder->log, "Failed to set the surface frame rate");
 }
 
-// Creates, configures and starts decoder->codec. Low latency keys are hints; if a
-// decoder rejects them the caller tries again without.
-static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, bool low_latency)
+// Creates, configures and starts decoder->codec. Low latency keys and HDR colour keys are
+// hints; if a decoder rejects them the caller tries again without.
+static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, bool low_latency, bool hdr_hints)
 {
 	decoder->codec = AMediaCodec_createDecoderByType(mime);
 	if(!decoder->codec)
@@ -117,6 +118,16 @@ static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, boo
 		// Qualcomm decoders; unknown keys are ignored elsewhere.
 		AMediaFormat_setInt32(format, "vendor.qti-ext-dec-low-latency.enable", 1);
 	}
+	if(hdr_hints)
+	{
+		// What the console sends when HDR is negotiated: HEVC Main10, BT.2020, PQ, limited
+		// range. The bitstream says the same, but some decoders only pick a 10-bit output
+		// path and tag the surface as HDR when told up front.
+		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_PROFILE, 2); // HEVCProfileMain10
+		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_COLOR_STANDARD, 6); // COLOR_STANDARD_BT2020
+		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_COLOR_TRANSFER, 6); // COLOR_TRANSFER_ST2084
+		AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_COLOR_RANGE, 2); // COLOR_RANGE_LIMITED
+	}
 
 	media_status_t r = AMediaCodec_configure(decoder->codec, format, decoder->window, NULL, 0);
 	AMediaFormat_delete(format);
@@ -124,7 +135,7 @@ static bool open_codec(AndroidChiakiVideoDecoder *decoder, const char *mime, boo
 		r = AMediaCodec_start(decoder->codec);
 	if(r != AMEDIA_OK)
 	{
-		CHIAKI_LOGW(decoder->log, "Failed to start video decoder (low latency %d): %d", (int)low_latency, (int)r);
+		CHIAKI_LOGW(decoder->log, "Failed to start video decoder (low latency %d, HDR hints %d): %d", (int)low_latency, (int)hdr_hints, (int)r);
 		AMediaCodec_delete(decoder->codec);
 		decoder->codec = NULL;
 		return false;
@@ -170,7 +181,12 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 	const char *mime = chiaki_codec_is_h265(decoder->target_codec) ? "video/hevc" : "video/avc";
 	CHIAKI_LOGI(decoder->log, "Initializing decoder with mime %s", mime);
 
-	if(!open_codec(decoder, mime, true) && !open_codec(decoder, mime, false))
+	bool hdr = chiaki_codec_is_hdr(decoder->target_codec);
+	decoder->output_transfer = 0;
+	if(!open_codec(decoder, mime, true, hdr)
+		&& !open_codec(decoder, mime, false, hdr)
+		&& !(hdr && open_codec(decoder, mime, true, false))
+		&& !(hdr && open_codec(decoder, mime, false, false)))
 		goto error_surface;
 	apply_frame_rate(decoder);
 
@@ -293,6 +309,9 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 				if(format)
 				{
 					CHIAKI_LOGI(decoder->log, "Video output format: %s", AMediaFormat_toString(format));
+					int32_t transfer = 0;
+					if(AMediaFormat_getInt32(format, AMEDIAFORMAT_KEY_COLOR_TRANSFER, &transfer))
+						decoder->output_transfer = transfer;
 					AMediaFormat_delete(format);
 				}
 			}
@@ -309,6 +328,11 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 uint64_t android_chiaki_video_decoder_get_bytes(AndroidChiakiVideoDecoder *decoder)
 {
 	return decoder->stats_bytes;
+}
+
+int32_t android_chiaki_video_decoder_get_output_transfer(AndroidChiakiVideoDecoder *decoder)
+{
+	return decoder->output_transfer;
 }
 
 uint64_t android_chiaki_video_decoder_get_frames(AndroidChiakiVideoDecoder *decoder)

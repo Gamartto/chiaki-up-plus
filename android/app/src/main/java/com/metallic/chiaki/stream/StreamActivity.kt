@@ -77,9 +77,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		// The video profile is read here rather than trusted from the intent: a
 		// mid-session bitrate change saves the preference and recreates the
 		// activity, and this is what makes the new ceiling take effect.
-		val connectInfo = IntentCompat.getParcelableExtra(intent, EXTRA_CONNECT_INFO, ConnectInfo::class.java)?.copy(
-			videoProfile = Preferences(this).videoProfile
-		)
+		val connectInfo = IntentCompat.getParcelableExtra(intent, EXTRA_CONNECT_INFO, ConnectInfo::class.java)?.let {
+			it.copy(videoProfile = Preferences(this).videoProfile(it.ps5))
+		}
 		if(connectInfo == null)
 		{
 			finish()
@@ -555,7 +555,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					// the previous session, hence the grace delay.
 					// The new profile is stored before waiting: if the screen is paused
 					// meanwhile, onResume reconnects with it.
-					viewModel.session.shutdownForProfile(preferences.videoProfile)
+					viewModel.session.shutdownForProfile(preferences.videoProfile(viewModel.session.connectInfo.ps5))
 					reconnectHandler.postDelayed({ viewModel.session.resume() }, SESSION_RELEASE_GRACE_MS)
 				}
 			}
@@ -620,6 +620,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val refsMissing = if(stats.size > 12) stats[12] else 0L
 		val refsRecovered = if(stats.size > 13) stats[13] else 0L
 		val packetsLate = if(stats.size > 14) stats[14] else 0L
+		val hdrRequested = stats.size > 15 && stats[15] != 0L
+		val outputTransfer = if(stats.size > 16) stats[16] else 0L
 
 		if(statsLastSample == 0L)
 		{
@@ -640,7 +642,16 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val total = dReceived + dLost
 		val loss = if(total > 0) dLost * 100.0 / total else 0.0
 
-		val line = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs)
+		// Only when HDR was asked for: says whether the picture really is HDR. The decoder
+		// reports the transfer once the stream starts; until then it is still pending.
+		val range = if(!hdrRequested) "" else when(outputTransfer)
+		{
+			6L -> " · HDR10"
+			7L -> " · HLG"
+			0L -> " · HDR?"
+			else -> " · SDR"
+		}
+		val line = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs) + range
 
 		// Second line only for diagnostics: the loss simulation armed, or verbose logging
 		// on. In an ordinary session the overlay stays one clean line, because these

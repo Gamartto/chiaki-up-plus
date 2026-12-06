@@ -60,6 +60,12 @@
             app:icon="@drawable/ic_codec"/>
 
         <ListPreference
+            app:key="@string/preferences_hdr_key"
+            app:title="@string/preferences_hdr_title"
+            app:icon="@drawable/ic_codec"
+            android:defaultValue="off" />
+
+        <ListPreference
             app:key="@string/preferences_video_loss_mode_key"
             app:title="@string/preferences_video_loss_mode_title"
             app:entries="@array/video_loss_mode_entries"

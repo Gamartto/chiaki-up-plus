@@ -50,8 +50,7 @@ class Preferences(context: Context)
 	enum class Codec(val value: String, @StringRes val title: Int, val codec: com.gameblabla.chiaki.lib.Codec)
 	{
 		CODEC_H264("h264", R.string.preferences_codec_title_h264, com.gameblabla.chiaki.lib.Codec.CODEC_H264),
-		CODEC_H265("h265", R.string.preferences_codec_title_h265, com.gameblabla.chiaki.lib.Codec.CODEC_H265),
-		CODEC_H265_HDR("h265_hdr", R.string.preferences_codec_title_h265_hdr, com.gameblabla.chiaki.lib.Codec.CODEC_H265_HDR)
+		CODEC_H265("h265", R.string.preferences_codec_title_h265, com.gameblabla.chiaki.lib.Codec.CODEC_H265)
 	}
 
 	companion object
@@ -62,6 +61,7 @@ class Preferences(context: Context)
 		val fpsAll = FPS.values()
 		val codecDefault = Codec.CODEC_H265
 		val codecAll = Codec.values()
+		private const val LEGACY_CODEC_H265_HDR = "h265_hdr"
 	}
 
 	private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
@@ -81,6 +81,8 @@ class Preferences(context: Context)
 	}.also { sharedPreferences.registerOnSharedPreferenceChangeListener(it) }
 
 	private val resources = context.resources
+	// For the HDR capability check; the application context outlives any screen.
+	private val appContext: Context = context.applicationContext ?: context
 
 	// The bitrate used to be a text field and therefore a String; a slider stores
 	// an Int under the same key and reading the wrong type throws. Convert before
@@ -90,6 +92,21 @@ class Preferences(context: Context)
 		val raw = sharedPreferences.all[bitrateKey]
 		if(raw is String)
 			sharedPreferences.edit().putInt(bitrateKey, raw.toIntOrNull()?.let { validateBitrate(it) } ?: 0).apply()
+	}
+
+	// Up to 1.6.2 HDR was a codec of its own ("H265 HDR"). Store it as H265 plus HDR on
+	// Auto once, so changing the codec later does not lose the HDR choice.
+	init
+	{
+		val codecRaw = resources.getString(R.string.preferences_codec_key)
+		if(sharedPreferences.getString(codecRaw, null) == LEGACY_CODEC_H265_HDR)
+		{
+			val hdrRaw = resources.getString(R.string.preferences_hdr_key)
+			val edit = sharedPreferences.edit().putString(codecRaw, Codec.CODEC_H265.value)
+			if(!sharedPreferences.contains(hdrRaw))
+				edit.putString(hdrRaw, HdrMode.AUTO.value)
+			edit.apply()
+		}
 	}
 
 	val discoveryEnabledKey get() = resources.getString(R.string.preferences_discovery_enabled_key)
@@ -255,16 +272,32 @@ class Preferences(context: Context)
 	val codecKey get() = resources.getString(R.string.preferences_codec_key)
 	var codec
 		get() = sharedPreferences.getString(codecKey, codecDefault.value)?.let { value ->
-			Codec.values().firstOrNull { it.value == value }
+			// Up to 1.6.2 HDR was a codec of its own; it is now H265 plus the HDR setting.
+			if(value == LEGACY_CODEC_H265_HDR)
+				Codec.CODEC_H265
+			else
+				Codec.values().firstOrNull { it.value == value }
 		}  ?: codecDefault
 		set(value) { sharedPreferences.edit().putString(codecKey, value.value).apply() }
 
+	val hdrModeKey get() = resources.getString(R.string.preferences_hdr_key)
+	var hdrMode: HdrMode
+		get() = HdrMode.fromValue(sharedPreferences.getString(hdrModeKey, null))
+			// whoever had picked the old "H265 HDR" codec keeps asking for HDR where it can be shown
+			?: if(sharedPreferences.getString(codecKey, null) == LEGACY_CODEC_H265_HDR) HdrMode.AUTO else HdrMode.default
+		set(value) { sharedPreferences.edit().putString(hdrModeKey, value.value).apply() }
+
 	private val videoProfileDefaultBitrate get() = ConnectVideoProfile.preset(resolution.preset, fps.preset, codec.codec)
-	val videoProfile get() = videoProfileDefaultBitrate.let {
+
+	/**
+	 * The profile to connect with. The codec includes the HDR decision, which depends on
+	 * the console (PS4 never) and on this screen; it is fixed for the whole session.
+	 */
+	fun videoProfile(ps5: Boolean): ConnectVideoProfile = videoProfileDefaultBitrate.let {
 		val bitrate = bitrate
-		if(bitrate == null)
-			it
-		else
-			it.copy(bitrate = bitrate)
+		val withBitrate = if(bitrate == null) it else it.copy(bitrate = bitrate)
+		val mode = hdrMode
+		val supported = mode == HdrMode.AUTO && HdrSupport.isSupported(appContext)
+		withBitrate.copy(codec = HdrPolicy.effectiveCodec(withBitrate.codec, mode, ps5, supported))
 	}
 }
