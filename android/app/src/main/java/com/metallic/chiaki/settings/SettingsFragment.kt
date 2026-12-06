@@ -45,7 +45,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.autoConnectEnabledKey to Binding({ preferences.autoConnectEnabled }, { v: Boolean -> preferences.autoConnectEnabled = v }),
 		preferences.hiddenPsEnabledKey to Binding({ preferences.hiddenPsEnabled }, { v: Boolean -> preferences.hiddenPsEnabled = v }),
 		preferences.diagnosticsEnabledKey to Binding({ preferences.diagnosticsEnabled }, { v: Boolean -> preferences.diagnosticsEnabled = v }),
-		preferences.reliableControllerEventsKey to Binding({ preferences.reliableControllerEvents }, { v: Boolean -> preferences.reliableControllerEvents = v })
+		preferences.reliableControllerEventsKey to Binding({ preferences.reliableControllerEvents }, { v: Boolean -> preferences.reliableControllerEvents = v }),
+		preferences.fsrEnabledKey to Binding({ preferences.fsrEnabled }, { v: Boolean -> preferences.fsrEnabled = v })
 	)
 
 	private val strings = mapOf(
@@ -76,7 +77,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 	private val ints = mapOf(
 		preferences.rumbleStrengthKey to Binding({ preferences.rumbleStrength }, { v: Int -> preferences.rumbleStrength = v }),
 		preferences.hiddenPsSizeKey to Binding({ preferences.hiddenPsSize }, { v: Int -> preferences.hiddenPsSize = v }),
-		preferences.artificialLossKey to Binding({ preferences.artificialLossEveryN }, { v: Int -> preferences.artificialLossEveryN = v })
+		preferences.artificialLossKey to Binding({ preferences.artificialLossEveryN }, { v: Int -> preferences.artificialLossEveryN = v }),
+		preferences.fsrSharpnessKey to Binding({ preferences.fsrSharpness }, { v: Int -> preferences.fsrSharpness = v })
 	)
 
 	override fun getBoolean(key: String?, defValue: Boolean) = key?.let { booleans[it]?.read?.invoke() } ?: defValue

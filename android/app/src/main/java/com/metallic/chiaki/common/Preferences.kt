@@ -280,6 +280,18 @@ class Preferences(context: Context)
 		}  ?: codecDefault
 		set(value) { sharedPreferences.edit().putString(codecKey, value.value).apply() }
 
+	// FSR 1 upscaling on the way to the screen; read when a stream opens.
+	val fsrEnabledKey get() = resources.getString(R.string.preferences_fsr_key)
+	var fsrEnabled
+		get() = sharedPreferences.getBoolean(fsrEnabledKey, false)
+		set(value) { sharedPreferences.edit().putBoolean(fsrEnabledKey, value).apply() }
+
+	// RCAS strength in tenths of a stop: 0 sharpest, 20 is a quarter of that.
+	val fsrSharpnessKey get() = resources.getString(R.string.preferences_fsr_sharpness_key)
+	var fsrSharpness
+		get() = sharedPreferences.getInt(fsrSharpnessKey, 2).coerceIn(0, 20)
+		set(value) { sharedPreferences.edit().putInt(fsrSharpnessKey, value.coerceIn(0, 20)).apply() }
+
 	val hdrModeKey get() = resources.getString(R.string.preferences_hdr_key)
 	var hdrMode: HdrMode
 		get() = HdrMode.fromValue(sharedPreferences.getString(hdrModeKey, null))
