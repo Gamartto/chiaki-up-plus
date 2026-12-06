@@ -27,8 +27,8 @@ class DataStoreBindingsTest
 {
 	private val context = ApplicationProvider.getApplicationContext<Context>()
 
-	// Preferences that store nothing on purpose: click targets and a summary row.
-	private val actionKeys = setOf("export_settings", "import_settings", "registered_hosts", "logs", "quality_preset")
+	// Preferences that store nothing on purpose: click targets and rows that only show text.
+	private val actionKeys = setOf("export_settings", "import_settings", "registered_hosts", "logs", "quality_preset", "disclaimer")
 
 	private fun declaredKeys(): Set<String>
 	{
