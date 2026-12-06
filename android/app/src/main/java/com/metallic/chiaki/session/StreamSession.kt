@@ -27,7 +27,9 @@ class StreamSession(
 	val logVerbose: Boolean,
 	val input: StreamInput,
 	private val artificialLossEveryN: Int = 0,
-	private var lossMode: Int = 0
+	private var lossMode: Int = 0,
+	// Read by the library when the stream starts, so it is fixed per session.
+	private val legacyControllerEvents: Boolean = false
 )
 {
 	// Mutable because the video profile is part of the launch specification: a new
@@ -135,6 +137,7 @@ class StreamSession(
 			if(artificialLossEveryN > 0)
 				session.setArtificialLoss(artificialLossEveryN)
 			session.setLossMode(lossMode)
+			session.setLegacyControllerEvents(legacyControllerEvents)
 			val startError = session.start()
 			if(!startError.isSuccess)
 			{

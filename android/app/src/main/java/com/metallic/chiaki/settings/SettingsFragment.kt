@@ -42,7 +42,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.touchpadZoneTintKey to Binding({ preferences.touchpadZoneTint }, { v: Boolean -> preferences.touchpadZoneTint = v }),
 		preferences.autoConnectEnabledKey to Binding({ preferences.autoConnectEnabled }, { v: Boolean -> preferences.autoConnectEnabled = v }),
 		preferences.hiddenPsEnabledKey to Binding({ preferences.hiddenPsEnabled }, { v: Boolean -> preferences.hiddenPsEnabled = v }),
-		preferences.diagnosticsEnabledKey to Binding({ preferences.diagnosticsEnabled }, { v: Boolean -> preferences.diagnosticsEnabled = v })
+		preferences.diagnosticsEnabledKey to Binding({ preferences.diagnosticsEnabled }, { v: Boolean -> preferences.diagnosticsEnabled = v }),
+		preferences.reliableControllerEventsKey to Binding({ preferences.reliableControllerEvents }, { v: Boolean -> preferences.reliableControllerEvents = v })
 	)
 
 	private val strings = mapOf(

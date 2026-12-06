@@ -11,6 +11,8 @@ Ported from [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) (AGPL-3.0), with
   is sent in its own numbered packet, the last one is repeated a few times in case it
   was lost, and the packet header now carries the event count the console expects.
 - Fixed a possible crash when a session ends while another thread is still sending.
+- New setting, Controls → Reliable controller events (on by default). Turning it off
+  goes back to the previous method; it applies from the next stream.
 - Added tests for the controller event ordering (touchpad click and finger release).
 
 ## 1.6.1

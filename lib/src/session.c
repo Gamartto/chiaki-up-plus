@@ -303,6 +303,11 @@ CHIAKI_EXPORT void chiaki_session_set_video_loss_mode(ChiakiSession *session, Ch
 	chiaki_mutex_unlock(&session->stream_connection.receiver_mutex);
 }
 
+CHIAKI_EXPORT void chiaki_session_set_legacy_controller_events(ChiakiSession *session, bool legacy)
+{
+	session->legacy_controller_events = legacy;
+}
+
 CHIAKI_EXPORT void chiaki_session_get_video_debug(ChiakiSession *session, ChiakiVideoReceiverDebug *debug)
 {
 	memset(debug, 0, sizeof(*debug));

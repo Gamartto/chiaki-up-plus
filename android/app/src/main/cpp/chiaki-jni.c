@@ -519,6 +519,12 @@ JNIEXPORT void JNICALL JNI_FCN(sessionSetLossMode)(JNIEnv *env, jobject obj, jlo
 	chiaki_session_set_video_loss_mode(&session->session, (ChiakiLossMode)mode);
 }
 
+JNIEXPORT void JNICALL JNI_FCN(sessionSetLegacyControllerEvents)(JNIEnv *env, jobject obj, jlong ptr, jboolean legacy)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	chiaki_session_set_legacy_controller_events(&session->session, legacy ? true : false);
+}
+
 JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardText)(JNIEnv *env, jobject obj, jlong ptr, jstring text)
 {
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;

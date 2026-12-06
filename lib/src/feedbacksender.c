@@ -33,9 +33,12 @@ static void feedback_sender_send_history_packet(ChiakiFeedbackSender *feedback_s
 static void feedback_sender_flush_history_locked(ChiakiFeedbackSender *feedback_sender);
 static void feedback_sender_record_history(ChiakiFeedbackSender *feedback_sender, const ChiakiControllerState *state_prev, const ChiakiControllerState *state_now);
 
-CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_init(ChiakiFeedbackSender *feedback_sender, ChiakiTakion *takion)
+CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_init(ChiakiFeedbackSender *feedback_sender, ChiakiTakion *takion, bool legacy_history)
 {
 	feedback_sender->log = takion->log;
+	feedback_sender->legacy_history = legacy_history;
+	if(legacy_history)
+		CHIAKI_LOGI(feedback_sender->log, "Feedback Sender using classic controller events");
 	feedback_sender->takion = takion;
 
 	chiaki_controller_state_set_idle(&feedback_sender->controller_state_prev);
@@ -188,7 +191,8 @@ static void feedback_sender_flush_history_locked(ChiakiFeedbackSender *feedback_
 		CHIAKI_LOGE(feedback_sender->log, "Feedback Sender failed to format history buffer");
 		return;
 	}
-	uint8_t event_count = (uint8_t)feedback_sender->history_buf.len;
+	// legacy: 0 in the header, as before the count was known
+	uint8_t event_count = feedback_sender->legacy_history ? 0 : (uint8_t)feedback_sender->history_buf.len;
 	// the newest event in the packet took the number before the next one
 	ChiakiSeqNum16 seq_num = (ChiakiSeqNum16)(feedback_sender->history_seq_num - 1);
 
@@ -215,7 +219,7 @@ static void feedback_sender_flush_history_locked(ChiakiFeedbackSender *feedback_
 		CHIAKI_LOGW(feedback_sender->log, "Feedback Sender history packet queue overflow");
 	}
 
-	if(feedback_sender->history_buf.len > FEEDBACK_HISTORY_RESEND_EVENT_COUNT)
+	if(!feedback_sender->legacy_history && feedback_sender->history_buf.len > FEEDBACK_HISTORY_RESEND_EVENT_COUNT)
 		feedback_sender->history_buf.len = FEEDBACK_HISTORY_RESEND_EVENT_COUNT;
 	feedback_sender->history_dirty = false;
 }
@@ -329,7 +333,7 @@ static void *feedback_sender_thread_func(void *user)
 			feedback_sender->history_last_event_count = history_event_count;
 			feedback_sender->history_last_seq_num = history_packet_seq_num;
 			feedback_sender->history_last_sent_ms = now_ms;
-			feedback_sender->history_tail_resends = 0;
+			feedback_sender->history_tail_resends = feedback_sender->legacy_history ? FEEDBACK_HISTORY_TAIL_COUNT : 0;
 		}
 		else if(feedback_sender->history_last_size > 0
 			&& feedback_sender->history_tail_resends < FEEDBACK_HISTORY_TAIL_COUNT

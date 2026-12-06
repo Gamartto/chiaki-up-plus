@@ -40,6 +40,11 @@ typedef struct chiaki_feedback_sender_t
 	uint64_t history_last_sent_ms;
 	unsigned int history_tail_resends;
 
+	// Pre-1.6.2 behaviour: no event count in the header, no repeats of the last packet and
+	// the full 16 events in every packet. Kept as an option in case a console or game
+	// handles the new packets worse.
+	bool legacy_history;
+
 	bool should_stop;
 	ChiakiControllerState controller_state_prev;
 	ChiakiControllerState controller_state_history_prev;
@@ -50,7 +55,7 @@ typedef struct chiaki_feedback_sender_t
 	ChiakiCond state_cond;
 } ChiakiFeedbackSender;
 
-CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_init(ChiakiFeedbackSender *feedback_sender, ChiakiTakion *takion);
+CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_init(ChiakiFeedbackSender *feedback_sender, ChiakiTakion *takion, bool legacy_history);
 CHIAKI_EXPORT void chiaki_feedback_sender_fini(ChiakiFeedbackSender *feedback_sender);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_set_controller_state(ChiakiFeedbackSender *feedback_sender, ChiakiControllerState *state);
 
