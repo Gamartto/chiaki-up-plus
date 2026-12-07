@@ -11,6 +11,9 @@ each entry says which upstream release it was rebased on.
   HDR is on and comes back when it is off. The button can be hidden in Settings →
   "HDR switch in the stream menu" (on by default). Takes a few seconds, like a
   bitrate change.
+- Console screen in landscape on phones: Connect and Options now sit right under the
+  console name, and the detail pane scrolls when the screen is short, so the buttons
+  are always reachable.
 
 ## 1.7.0
 

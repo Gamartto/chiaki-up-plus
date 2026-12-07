@@ -1,176 +1,180 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Right pane of the console screen in landscape: the selected console and what
-     connecting will use. -->
-<LinearLayout
+<!-- Right pane of the console screen in landscape: the selected console, Connect and
+     Options right under its name (a phone in landscape is short), then what connecting
+     will use. Scrolls if it still does not fit. -->
+<androidx.core.widget.NestedScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="24dp"
+    android:fillViewport="true"
     android:background="@drawable/bg_detail_panel">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
-            <TextView
-                android:id="@+id/detailNameTextView"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textSize="30sp"
-                android:textStyle="bold"
-                android:textColor="@color/on_surface"
-                android:maxLines="2"
-                android:ellipsize="end"
-                tools:text="PS5 Living room" />
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/detailInfoTextView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textSize="14sp"
-                android:textColor="@color/on_surface_muted"
-                tools:text="192.168.1.20 · registered" />
+                <TextView
+                    android:id="@+id/detailNameTextView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="26sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/on_surface"
+                    android:maxLines="2"
+                    android:ellipsize="end"
+                    tools:text="PS5 Living room" />
 
-            <TextView
-                android:id="@+id/detailAppTextView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textSize="14sp"
-                android:textColor="@color/accent"
-                android:maxLines="1"
-                android:ellipsize="end"
-                tools:text="App: Persona 5" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/detailInfoTextView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textSize="14sp"
+                    android:textColor="@color/on_surface_muted"
+                    tools:text="192.168.1.20 · registered" />
 
-        <ImageView
-            android:id="@+id/detailConsoleImageView"
-            android:layout_width="140dp"
-            android:layout_height="100dp"
-            android:layout_marginStart="16dp"
-            android:scaleType="fitCenter"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_console_ps5" />
-    </LinearLayout>
+                <TextView
+                    android:id="@+id/detailAppTextView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textSize="14sp"
+                    android:textColor="@color/accent"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    tools:text="App: Persona 5" />
+            </LinearLayout>
 
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:background="@drawable/bg_info_chip">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/host_detail_video"
-                android:textSize="12sp"
-                android:textColor="@color/on_surface_muted" />
-            <TextView
-                android:id="@+id/detailVideoTextView"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="@color/on_surface"
-                tools:text="1080p · 60 fps" />
+            <ImageView
+                android:id="@+id/detailConsoleImageView"
+                android:layout_width="120dp"
+                android:layout_height="80dp"
+                android:layout_marginStart="16dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_console_ps5" />
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:background="@drawable/bg_info_chip">
-            <TextView
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/detailConnectButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="@string/host_detail_connect"
+                android:textSize="17sp"
+                app:cornerRadius="28dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/detailOptionsButton"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/host_detail_codec"
-                android:textSize="12sp"
-                android:textColor="@color/on_surface_muted" />
-            <TextView
-                android:id="@+id/detailCodecTextView"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="@color/on_surface"
-                tools:text="H265 · HDR" />
+                android:layout_height="56dp"
+                android:layout_marginStart="12dp"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="@string/host_detail_options"
+                app:cornerRadius="28dp" />
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:background="@drawable/bg_info_chip">
-            <TextView
-                android:layout_width="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/host_detail_loss"
-                android:textSize="12sp"
-                android:textColor="@color/on_surface_muted" />
-            <TextView
-                android:id="@+id/detailLossTextView"
-                android:layout_width="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:padding="12dp"
+                android:background="@drawable/bg_info_chip">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/host_detail_video"
+                    android:textSize="12sp"
+                    android:textColor="@color/on_surface_muted" />
+                <TextView
+                    android:id="@+id/detailVideoTextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/on_surface"
+                    tools:text="1080p · 60 fps" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="@color/on_surface"
-                tools:text="Repair" />
+                android:layout_weight="1"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical"
+                android:padding="12dp"
+                android:background="@drawable/bg_info_chip">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/host_detail_codec"
+                    android:textSize="12sp"
+                    android:textColor="@color/on_surface_muted" />
+                <TextView
+                    android:id="@+id/detailCodecTextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/on_surface"
+                    tools:text="H265 · HDR" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical"
+                android:padding="12dp"
+                android:background="@drawable/bg_info_chip">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/host_detail_loss"
+                    android:textSize="12sp"
+                    android:textColor="@color/on_surface_muted" />
+                <TextView
+                    android:id="@+id/detailLossTextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/on_surface"
+                    tools:text="Repair" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/detailConnectButton"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:text="@string/host_detail_connect"
-            android:textSize="17sp"
-            app:cornerRadius="28dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/detailOptionsButton"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="56dp"
-            android:layout_marginStart="12dp"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:text="@string/host_detail_options"
-            app:cornerRadius="28dp" />
-    </LinearLayout>
 </LinearLayout>
+</androidx.core.widget.NestedScrollView>
