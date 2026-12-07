@@ -91,6 +91,12 @@ class StreamSession(
 	// only once the surface is recreated.
 	private var fsrFailed = false
 
+	// The view surface and its size, so the FSR path can be set up again without the
+	// view changing (an HDR switch turns FSR off or back on).
+	private var viewSurface: Surface? = null
+	private var viewWidth = 0
+	private var viewHeight = 0
+
 	/** True while the picture goes through FSR; false if it is off, unusable here, or failed. */
 	val fsrActive: Boolean get() = fsrRenderer != null
 
@@ -143,6 +149,25 @@ class StreamSession(
 		// goes through FSR) stays what the stream started with, even if the screen's HDR
 		// support changed meanwhile.
 		connectInfo = connectInfo.copy(videoProfile = profile.copy(codec = connectInfo.videoProfile.codec))
+	}
+
+	/** True if this session asked the console for HDR. */
+	val hdrRequested: Boolean get() = connectInfo.videoProfile.codec == Codec.CODEC_H265_HDR
+
+	/**
+	 * Drops the current session so the next one opens with [codec]: the HDR switch in
+	 * the stream menu. Like the bitrate, the codec is part of the launch spec and the
+	 * console never renegotiates it. Only this stream changes, not the setting.
+	 * FSR follows: it is off while HDR is in use, so the picture path is set up again
+	 * for the new codec before the next session attaches to it.
+	 */
+	fun shutdownForCodec(codec: Codec)
+	{
+		shutdown()
+		connectInfo = connectInfo.copy(videoProfile = connectInfo.videoProfile.copy(codec = codec))
+		val view = viewSurface
+		if(view != null)
+			configureSurface(view, viewWidth, viewHeight)
 	}
 
 	fun pause()
@@ -216,64 +241,74 @@ class StreamSession(
 
 			override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int)
 			{
-				val viewSurface = holder.surface
-				var target = viewSurface
-				if(fsrWanted && !fsrFailed)
-				{
-					val renderer = fsrRenderer
-					if(renderer != null && fsrOutput === viewSurface)
-						renderer.resize(width, height)
-					else
-					{
-						// A new view surface: the old renderer drew into the old one.
-						if(renderer != null)
-						{
-							session?.setSurface(null)
-							releaseFsr()
-						}
-						fsrRenderer = FsrRenderer.create(viewSurface, width, height, {
-							connectInfo.videoProfile.let { Pair(it.width, it.height) }
-						}, fsrSharpnessStops)
-						fsrOutput = if(fsrRenderer != null) viewSurface else null
-						if(fsrRenderer == null)
-						{
-							fsrFailed = true
-							Log.w("StreamSession", "FSR unavailable, drawing the video directly")
-						}
-					}
-					fsrRenderer?.inputSurface?.let { target = it }
-					// The decoder sets the frame rate on its own surface, which is now
-					// the renderer's; the display mode follows the view's.
-					if(fsrRenderer != null)
-						try
-						{
-							viewSurface.setFrameRate(connectInfo.videoProfile.maxFPS.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
-						}
-						catch(e: RuntimeException) { }
-				}
-				else if(fsrRenderer != null)
-				{
-					session?.setSurface(null)
-					releaseFsr()
-				}
-				// Without FSR this is the old behaviour, a set on every change; with it only
-				// a new target is handed over, a resize stays inside the renderer.
-				if(fsrRenderer == null || this@StreamSession.surface !== target)
-				{
-					this@StreamSession.surface = target
-					session?.setSurface(target)
-				}
+				viewSurface = holder.surface
+				viewWidth = width
+				viewHeight = height
+				configureSurface(holder.surface, width, height)
 			}
 
 			override fun surfaceDestroyed(holder: SurfaceHolder)
 			{
 				this@StreamSession.surface = null
+				viewSurface = null
 				session?.setSurface(null)
 				// After the decoder let go and before the view surface is gone.
 				releaseFsr()
 				fsrFailed = false
 			}
 		})
+	}
+
+	// Puts the decoder on the view, directly or through FSR. Called when the view
+	// surface changes and when the codec does (HDR switch).
+	private fun configureSurface(viewSurface: Surface, width: Int, height: Int)
+	{
+		var target = viewSurface
+		if(fsrWanted && !fsrFailed)
+		{
+			val renderer = fsrRenderer
+			if(renderer != null && fsrOutput === viewSurface)
+				renderer.resize(width, height)
+			else
+			{
+				// A new view surface: the old renderer drew into the old one.
+				if(renderer != null)
+				{
+					session?.setSurface(null)
+					releaseFsr()
+				}
+				fsrRenderer = FsrRenderer.create(viewSurface, width, height, {
+					connectInfo.videoProfile.let { Pair(it.width, it.height) }
+				}, fsrSharpnessStops)
+				fsrOutput = if(fsrRenderer != null) viewSurface else null
+				if(fsrRenderer == null)
+				{
+					fsrFailed = true
+					Log.w("StreamSession", "FSR unavailable, drawing the video directly")
+				}
+			}
+			fsrRenderer?.inputSurface?.let { target = it }
+			// The decoder sets the frame rate on its own surface, which is now
+			// the renderer's; the display mode follows the view's.
+			if(fsrRenderer != null)
+				try
+				{
+					viewSurface.setFrameRate(connectInfo.videoProfile.maxFPS.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+				}
+				catch(e: RuntimeException) { }
+		}
+		else if(fsrRenderer != null)
+		{
+			session?.setSurface(null)
+			releaseFsr()
+		}
+		// Without FSR this is the old behaviour, a set on every change; with it only
+		// a new target is handed over, a resize stays inside the renderer.
+		if(fsrRenderer == null || this.surface !== target)
+		{
+			this.surface = target
+			session?.setSurface(target)
+		}
 	}
 
 	fun attachToTextureView(textureView: TextureView)

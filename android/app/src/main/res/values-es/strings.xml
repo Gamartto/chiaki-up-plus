@@ -120,6 +120,12 @@
     <string name="preferences_fsr_summary">Escala el video a la pantalla con AMD FidelityFX Super Resolution 1 en lugar de estirarlo. Más nítido en pantallas grandes, consume más batería y añade algo de latencia. Se desactiva mientras se usa HDR. Se aplica desde el próximo stream.</string>
     <string name="preferences_fsr_sharpness_title">Nitidez de FSR 1</string>
     <string name="preferences_fsr_sharpness_summary">0 es lo más nítido; cada 10 la reduce a la mitad. AMD sugiere 2.</string>
+    <string name="preferences_hdr_button_title">Botón de HDR en el menú del stream</string>
+    <string name="preferences_hdr_button_summary">Solo PS5. Agrega al menú del stream un botón que reconecta con el HDR activado o desactivado, solo para ese stream; el ajuste de HDR de arriba no cambia. Se aplica al instante.</string>
+    <string name="stream_hdr_on">HDR · Activado</string>
+    <string name="stream_hdr_off">HDR · Desactivado</string>
+    <string name="stream_hdr_reconnecting_on">Reconectando con HDR activado…</string>
+    <string name="stream_hdr_reconnecting_off">Reconectando con HDR desactivado…</string>
     <string name="preferences_hdr_off">Desactivado</string>
     <string name="preferences_hdr_auto">Cuando la pantalla lo soporte</string>
     <string name="preferences_hdr_always">Siempre (para pruebas)</string>

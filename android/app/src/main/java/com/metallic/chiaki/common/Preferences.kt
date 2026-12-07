@@ -308,6 +308,12 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getBoolean(touchMappingEnabledKey, false)
 		set(value) { sharedPreferences.edit().putBoolean(touchMappingEnabledKey, value).apply() }
 
+	// Button in the stream menu that reconnects with HDR on or off for that stream only.
+	val hdrStreamButtonKey get() = resources.getString(R.string.preferences_hdr_button_key)
+	var hdrStreamButton
+		get() = sharedPreferences.getBoolean(hdrStreamButtonKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(hdrStreamButtonKey, value).apply() }
+
 	val hdrModeKey get() = resources.getString(R.string.preferences_hdr_key)
 	var hdrMode: HdrMode
 		get() = HdrMode.fromValue(sharedPreferences.getString(hdrModeKey, null))

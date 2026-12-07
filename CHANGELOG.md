@@ -5,6 +5,13 @@ each entry says which upstream release it was rebased on.
 
 ## Unreleased
 
+- **HDR switch in the stream menu** (PS5): "HDR · On/Off" reconnects the current
+  stream with HDR on or off, so the difference can be compared without leaving the
+  game. Only that stream changes; the HDR setting stays as it is. FSR turns off while
+  HDR is on and comes back when it is off. The button can be hidden in Settings →
+  "HDR switch in the stream menu" (on by default). Takes a few seconds, like a
+  bitrate change.
+
 ## 1.7.0
 
 - **HDR** (PS5): new setting "Video and network" → HDR with Off (default), "When this
