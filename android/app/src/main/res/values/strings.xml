@@ -178,6 +178,7 @@
     <string name="quality_preset_quality">Quality: 1080p · 60 FPS · 30 Mbps</string>
     <string name="quality_preset_default">Default: 720p · 60 FPS · automatic bitrate</string>
     <string name="preferences_hdr_key" translatable="false">stream_hdr</string>
+    <string name="preferences_hdr_button_key" translatable="false">stream_hdr_button</string>
     <string name="preferences_screenshot_key" translatable="false">screenshot_enabled</string>
     <string name="preferences_screenshot_mode_key" translatable="false">screenshot_mode</string>
     <string name="preferences_screenshot_title">Also save console screenshots here</string>
@@ -238,6 +239,12 @@
     <string name="preferences_fsr_sharpness_title">FSR 1 sharpening</string>
     <string name="preferences_fsr_sharpness_summary">0 is the sharpest; every 10 halves it. AMD suggests 2.</string>
     <string name="preferences_hdr_title">HDR (PS5 only)</string>
+    <string name="preferences_hdr_button_title">HDR switch in the stream menu</string>
+    <string name="preferences_hdr_button_summary">PS5 only. Adds a button to the stream menu that reconnects with HDR on or off, for that stream only; the HDR setting above stays as it is. Applies immediately.</string>
+    <string name="stream_hdr_on">HDR · On</string>
+    <string name="stream_hdr_off">HDR · Off</string>
+    <string name="stream_hdr_reconnecting_on">Reconnecting with HDR on\u2026</string>
+    <string name="stream_hdr_reconnecting_off">Reconnecting with HDR off\u2026</string>
     <string name="preferences_hdr_off">Off</string>
     <string name="preferences_hdr_auto">When this screen supports it</string>
     <string name="preferences_hdr_always">Always (for testing)</string>

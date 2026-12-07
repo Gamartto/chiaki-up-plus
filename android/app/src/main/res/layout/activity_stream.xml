@@ -180,6 +180,12 @@
                     android:id="@+id/bitrateButton"
                     style="@style/StreamMenu.Button"
                     android:text="@string/stream_bitrate_label" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/hdrButton"
+                    style="@style/StreamMenu.Button"
+                    android:visibility="gone"
+                    android:text="@string/stream_hdr_off" />
             </LinearLayout>
         </ScrollView>
 

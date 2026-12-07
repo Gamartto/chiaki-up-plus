@@ -201,6 +201,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		binding.psButtonButton.setOnClickListener { showHiddenPsDialog() }
 		updateBitrateButton()
 		binding.bitrateButton.setOnClickListener { showBitrateDialog() }
+		updateHdrButton()
+		binding.hdrButton.setOnClickListener { toggleHdr() }
 
 		viewModel.session.keyboardState.observe(this, Observer { text ->
 			if(text == null)
@@ -585,6 +587,35 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.show()
 	}
 
+	private fun updateHdrButton()
+	{
+		val session = viewModel.session
+		binding.hdrButton.visibility =
+			if(session.connectInfo.ps5 && Preferences(this).hdrStreamButton) View.VISIBLE else View.GONE
+		binding.hdrButton.setText(if(session.hdrRequested) R.string.stream_hdr_on else R.string.stream_hdr_off)
+	}
+
+	// HDR is part of the launch spec like the bitrate, so switching it means a new
+	// session with the other codec. Only this stream changes: the HDR setting stays,
+	// and the next stream starts from it again. HDR on asks even if this screen is not
+	// HDR10 (Android tone maps it), same as "Always"; off goes back to the codec chosen
+	// in the settings.
+	private fun toggleHdr()
+	{
+		val session = viewModel.session
+		if(!session.connectInfo.ps5)
+			return
+		val toHdr = !session.hdrRequested
+		val codec = if(toHdr) com.gameblabla.chiaki.lib.Codec.CODEC_H265_HDR else Preferences(this).codec.codec
+		// A reconnect still waiting (a quick second tap, a bitrate change) is replaced.
+		reconnectHandler.removeCallbacksAndMessages(null)
+		session.shutdownForCodec(codec)
+		updateHdrButton()
+		Toast.makeText(this, if(toHdr) R.string.stream_hdr_reconnecting_on else R.string.stream_hdr_reconnecting_off, Toast.LENGTH_SHORT).show()
+		// The console needs a moment to release the previous session.
+		reconnectHandler.postDelayed({ viewModel.session.resume() }, SESSION_RELEASE_GRACE_MS)
+	}
+
 	private fun startStatsPolling()
 	{
 		// Counters of a new session (bitrate change, reconnect) start again from zero.
@@ -806,6 +837,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		acquireWifiLock()
 		// Back from the profile editor, or from Settings: pick up any change.
 		applyTouchMapping()
+		updateHdrButton()
 		viewModel.session.resume()
 	}
 

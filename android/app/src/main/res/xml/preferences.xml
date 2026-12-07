@@ -66,6 +66,13 @@
             android:defaultValue="off" />
 
         <SwitchPreference
+            app:key="@string/preferences_hdr_button_key"
+            app:title="@string/preferences_hdr_button_title"
+            app:summary="@string/preferences_hdr_button_summary"
+            app:icon="@drawable/ic_codec"
+            android:defaultValue="true" />
+
+        <SwitchPreference
             app:key="@string/preferences_fsr_key"
             app:title="@string/preferences_fsr_title"
             app:summary="@string/preferences_fsr_summary"
