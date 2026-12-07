@@ -5,6 +5,10 @@ each entry says which upstream release it was rebased on.
 
 ## Unreleased
 
+- Console screen in landscape on phones: Connect and Options now sit right under the
+  console name, and the detail pane scrolls when the screen is short, so the buttons
+  are always reachable.
+
 ## 1.7.0
 
 - **HDR** (PS5): new setting "Video and network" → HDR with Off (default), "When this
