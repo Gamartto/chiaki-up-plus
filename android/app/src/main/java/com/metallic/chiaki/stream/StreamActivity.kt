@@ -931,6 +931,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		// The input outlives this screen (ViewModel): do not leave it pointing here.
 		viewModel.input.shareButtonCallback = null
 		viewModel.input.psButtonCallback = null
+		// The overlay goes with this screen; a rebuilt one starts with it closed.
+		viewModel.input.suppressed = false
 		// Without its listeners, so dismissing does not act on a dying screen.
 		dialog?.setOnDismissListener(null)
 		dialog?.dismiss()
