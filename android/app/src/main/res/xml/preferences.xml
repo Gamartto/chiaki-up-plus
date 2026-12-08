@@ -147,6 +147,13 @@
             />
 
         <SwitchPreference
+            app:key="@string/preferences_ps_overlay_key"
+            app:title="@string/preferences_ps_overlay_title"
+            app:summary="@string/preferences_ps_overlay_summary"
+            app:defaultValue="true"
+            app:icon="@drawable/ic_gamepad" />
+
+        <SwitchPreference
             app:key="@string/preferences_ps_combo_enabled_key"
             app:title="@string/preferences_ps_combo_title"
             app:summary="@string/preferences_ps_combo_summary"

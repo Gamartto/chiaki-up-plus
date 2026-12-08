@@ -62,6 +62,7 @@ class Preferences(context: Context)
 		val codecDefault = Codec.CODEC_H265
 		val codecAll = Codec.values()
 		private const val LEGACY_CODEC_H265_HDR = "h265_hdr"
+		private const val STATS_DETAILED_KEY = "stats_detailed"
 	}
 
 	private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
@@ -234,6 +235,18 @@ class Preferences(context: Context)
 	var statsAtBottom
 		get() = sharedPreferences.getBoolean(statsAtBottomKey, false)
 		set(value) { sharedPreferences.edit().putBoolean(statsAtBottomKey, value).apply() }
+
+	// Full statistics (resolution, codec and the numbers on two lines) instead of the
+	// compact line. Chosen from the stream overlay, so it has no row in Settings.
+	var statsDetailed
+		get() = sharedPreferences.getBoolean(STATS_DETAILED_KEY, false)
+		set(value) { sharedPreferences.edit().putBoolean(STATS_DETAILED_KEY, value).apply() }
+
+	// The PS button opens the stream overlay, which has its own PS button for the console.
+	val psOpensOverlayKey get() = resources.getString(R.string.preferences_ps_overlay_key)
+	var psOpensOverlay
+		get() = sharedPreferences.getBoolean(psOpensOverlayKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(psOpensOverlayKey, value).apply() }
 
 	val statsEnabledKey get() = resources.getString(R.string.preferences_stats_enabled_key)
 	var statsEnabled

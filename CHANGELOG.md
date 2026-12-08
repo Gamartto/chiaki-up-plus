@@ -5,6 +5,24 @@ each entry says which upstream release it was rebased on.
 
 ## Unreleased
 
+- **Stream overlay, full screen**: the stream menu is now an overlay over the whole
+  screen, with the game dimmed behind it. A header shows the console, what is
+  streaming and the live bitrate and ping, next to a **Disconnect** button. Three
+  columns: Console (PS, Create, Options, touchpad click, screenshot on this device),
+  Display and touch screen, and Stream (bitrate, statistics, hidden PS button). It
+  stays open until it is closed with ✕, B, PS or Back, and it can be walked with a
+  controller: d-pad or stick to move, A to press. While it is open nothing reaches
+  the console except what its buttons send.
+- **PS button opens the overlay** (new setting, on by default): the PS button of any
+  controller, the on-screen controls, the Start + Select combo and the hidden PS
+  button open the overlay. Its PS tile sends PS to the console: tap for the control
+  center, hold for the home screen. Off sends PS straight to the console as before.
+- **Statistics in three levels** from the overlay: off, compact (bitrate, ping, loss)
+  and full (resolution, codec, HDR/FSR above the numbers). Ping and loss are green,
+  amber or red, and the text sits on a translucent background.
+- **Reconnect card**: a bitrate or HDR change, or a console still busy, shows what is
+  happening with a Cancel button instead of a toast.
+
 ## 1.7.1
 
 - **HDR switch in the stream menu** (PS5): "HDR · On/Off" reconnects the current

@@ -38,7 +38,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	var touchControllerState = ControllerState()
 		set(value)
 		{
-			field = value
+			field = interceptPs(value, touchPsDown)
+			touchPsDown = (value.buttons and ControllerState.BUTTON_PS) != 0U
 			controllerStateUpdated()
 		}
 
@@ -46,9 +47,74 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	var touchMappingState = ControllerState()
 		set(value)
 		{
+			field = interceptPs(value, mappingPsDown)
+			mappingPsDown = (value.buttons and ControllerState.BUTTON_PS) != 0U
+			controllerStateUpdated()
+		}
+
+	/**
+	 * Called instead of sending PS when the PS button opens the stream overlay. The
+	 * argument says whether it came from a controller (true) or the touch screen, so
+	 * the overlay knows whether to put the focus on its first button.
+	 */
+	var psButtonCallback: ((fromController: Boolean) -> Unit)? = null
+
+	// Read on every press, so the setting applies immediately.
+	private val psOpensOverlay get() = preferences.psOpensOverlay && psButtonCallback != null
+
+	private var touchPsDown = false
+	private var mappingPsDown = false
+
+	/**
+	 * While true (the stream overlay is open) the console gets a neutral controller:
+	 * the touch controls may still be mid-gesture, and none of it may reach the game.
+	 * The states keep being recorded and are sent again when it turns false.
+	 */
+	var suppressed = false
+		set(value)
+		{
+			if(field == value)
+				return
 			field = value
 			controllerStateUpdated()
 		}
+
+	// The PS button of the on-screen controls (or a touch mapping zone): opens the
+	// overlay on the press and never reaches the console while the setting is on.
+	private fun interceptPs(value: ControllerState, wasDown: Boolean): ControllerState
+	{
+		val down = (value.buttons and ControllerState.BUTTON_PS) != 0U
+		if(!down || !psOpensOverlay)
+			return value
+		if(!wasDown)
+			psButtonCallback?.invoke(false)
+		return value.copy(buttons = value.buttons and ControllerState.BUTTON_PS.inv())
+	}
+
+	/** A PS press from anything that is not a gamepad key: the combo, the hidden button. */
+	fun psPressed(fromController: Boolean)
+	{
+		if(psOpensOverlay)
+			psButtonCallback?.invoke(fromController)
+		else
+			sendPsTap()
+	}
+
+	// Releases of the presses sent by the overlay buttons, one per button.
+	private val tapReleases = HashMap<UInt, Runnable>()
+
+	/** Presses [mask] for [durationMs], as the buttons of the stream overlay do. */
+	fun sendButtonTap(mask: UInt, durationMs: Long = BUTTON_TAP_MS)
+	{
+		setKeyButton(mask, true)
+		tapReleases.remove(mask)?.let { mainHandler.removeCallbacks(it) }
+		val release = Runnable {
+			tapReleases.remove(mask)
+			setKeyButton(mask, false)
+		}
+		tapReleases[mask] = release
+		mainHandler.postDelayed(release, durationMs)
+	}
 
 	private val swapCrossMoon = preferences.swapCrossMoon
 
@@ -188,7 +254,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 					comboActive = true
 					cancelPendingComboEmits()
 					releaseComboEmits(false)
-					sendPsTap()
+					psPressed(true)
 				}
 				else if(isStart || isSelect)
 				{
@@ -211,6 +277,21 @@ class StreamInput(val context: Context, val preferences: Preferences)
 					setKeyButton(mask, true)
 			}
 			KeyEvent.ACTION_UP -> {
+				// A release whose press was never seen here (held while the overlay
+				// was open, or across a reset) is not a tap.
+				val wasDown = when(keyCode)
+				{
+					KeyEvent.KEYCODE_BUTTON_START -> startDown
+					KeyEvent.KEYCODE_BUTTON_SELECT -> selectDown
+					KeyEvent.KEYCODE_BUTTON_L1 -> l1Down
+					else -> r1Down
+				}
+				if(!wasDown)
+				{
+					if(!isStart && !isSelect)
+						setKeyButton(mask, false)
+					return
+				}
 				setComboDown(keyCode, false)
 				if(isStart)
 				{
@@ -305,6 +386,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	{
 		mainHandler.removeCallbacksAndMessages(null)
 		psReleaseRunnable = null
+		tapReleases.clear()
 		startPendingRunnable = null
 		selectPendingRunnable = null
 		startTapRunnable = null
@@ -325,8 +407,14 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			it.rightX = 0
 			it.rightY = 0
 		}
+		// The PS edges survive: a finger still on the on-screen PS button is the same
+		// press, and must not open (or close) the overlay again with its next update.
+		val touchPs = touchPsDown
+		val mappingPs = mappingPsDown
 		touchControllerState = ControllerState()
 		touchMappingState = ControllerState()
+		touchPsDown = touchPs
+		mappingPsDown = mappingPs
 	}
 
 	// A controller that disconnects (battery, cable, Bluetooth) never sends the
@@ -363,7 +451,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 
 	private fun controllerStateUpdated()
 	{
-		val state = controllerState
+		// The buttons of the overlay (sendButtonTap) are the one input that still goes out.
+		val state = if(suppressed) ControllerState(buttons = keyControllerState.buttons) else controllerState
 		controllerStateChangedCallback?.let { it(state) }
 		val share = (state.buttons and ControllerState.BUTTON_SHARE) != 0U
 		if(share != sharePressed)
@@ -379,12 +468,32 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		if(event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP)
 			return false
 
+		// D-pad keys Android makes up from a stick or hat nobody handled (the overlay
+		// leaves them to it for the focus). Their repeats can arrive after it closes and
+		// no release ever follows, so they never count as presses; the hat itself
+		// arrives through onGenericMotionEvent.
+		if(event.flags and KeyEvent.FLAG_FALLBACK != 0 && when(event.keyCode)
+			{
+				KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+				KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+				else -> false
+			})
+			return true
+
 		if(psComboEnabled && (event.keyCode == KeyEvent.KEYCODE_BUTTON_START ||
 				event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT ||
 				event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 ||
 				event.keyCode == KeyEvent.KEYCODE_BUTTON_R1))
 		{
 			handleComboKey(event, event.keyCode)
+			return true
+		}
+
+		// The overlay takes the PS button; the release that follows is swallowed too.
+		if(psOpensOverlay && (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE || event.keyCode == KeyEvent.KEYCODE_BUTTON_C))
+		{
+			if(event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+				psButtonCallback?.invoke(true)
 			return true
 		}
 
@@ -475,6 +584,10 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	companion object
 	{
 		private const val PS_TAP_MS = 80L
+		// A button of the overlay: long enough for every console to register it.
+		const val BUTTON_TAP_MS = 100L
+		// Held PS: the console goes to the home screen instead of the control center.
+		const val PS_HOLD_MS = 1500L
 		// Long enough for three buttons pressed together; short enough that a
 		// lone Options/Share press is not felt as a delay.
 		private const val COMBO_WINDOW_MS = 120L

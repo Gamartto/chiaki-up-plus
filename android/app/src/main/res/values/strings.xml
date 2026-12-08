@@ -278,4 +278,21 @@
     <string name="preferences_codec_key">stream_codec</string>
     <string name="preferences_disclaimer_title">Disclaimer</string>
     <string name="preferences_disclaimer_summary">Personal project provided AS IS, without warranty or support. Unofficial client, not affiliated with Sony Interactive Entertainment. As stated in the PlayStation Terms of Service, using unauthorized software to access PlayStation services is not allowed and may lead to suspension of your account or console. Use at your own risk.</string>
+    <string name="stream_disconnect">Disconnect</string>
+    <string name="stream_menu_console">Console</string>
+    <string name="stream_menu_touch">Touch screen</string>
+    <string name="stream_menu_stream">Stream</string>
+    <string name="stream_overlay_create">Create</string>
+    <string name="stream_overlay_options">Options</string>
+    <string name="stream_overlay_touchpad_click">Touchpad click</string>
+    <string name="stream_overlay_screenshot">Screenshot on this device</string>
+    <string name="stream_overlay_hint">B or PS closes · A selects · Hold the PS tile for the home screen</string>
+    <string name="stream_stats_off">Stats · Off</string>
+    <string name="stream_stats_compact">Stats · Compact</string>
+    <string name="stream_stats_full">Stats · Full</string>
+    <string name="stream_reconnecting">Reconnecting\u2026</string>
+    <string name="stream_console_busy_retry">The console is still releasing the last session. Trying again\u2026</string>
+    <string name="preferences_ps_overlay_key" translatable="false">ps_opens_overlay</string>
+    <string name="preferences_ps_overlay_title">PS button opens the overlay</string>
+    <string name="preferences_ps_overlay_summary">The PS button of any controller, the on-screen controls, the Start + Select combo and the hidden PS button open the stream overlay instead of going to the console. The overlay has its own PS button: tap it for the control center, hold it for the home screen. Off sends PS straight to the console. Applies immediately.</string>
 </resources>
