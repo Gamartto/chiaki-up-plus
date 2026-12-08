@@ -65,6 +65,20 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	private var touchPsDown = false
 	private var mappingPsDown = false
 
+	/**
+	 * While true (the stream overlay is open) the console gets a neutral controller:
+	 * the touch controls may still be mid-gesture, and none of it may reach the game.
+	 * The states keep being recorded and are sent again when it turns false.
+	 */
+	var suppressed = false
+		set(value)
+		{
+			if(field == value)
+				return
+			field = value
+			controllerStateUpdated()
+		}
+
 	// The PS button of the on-screen controls (or a touch mapping zone): opens the
 	// overlay on the press and never reaches the console while the setting is on.
 	private fun interceptPs(value: ControllerState, wasDown: Boolean): ControllerState
@@ -263,6 +277,21 @@ class StreamInput(val context: Context, val preferences: Preferences)
 					setKeyButton(mask, true)
 			}
 			KeyEvent.ACTION_UP -> {
+				// A release whose press was never seen here (held while the overlay
+				// was open, or across a reset) is not a tap.
+				val wasDown = when(keyCode)
+				{
+					KeyEvent.KEYCODE_BUTTON_START -> startDown
+					KeyEvent.KEYCODE_BUTTON_SELECT -> selectDown
+					KeyEvent.KEYCODE_BUTTON_L1 -> l1Down
+					else -> r1Down
+				}
+				if(!wasDown)
+				{
+					if(!isStart && !isSelect)
+						setKeyButton(mask, false)
+					return
+				}
 				setComboDown(keyCode, false)
 				if(isStart)
 				{
@@ -378,8 +407,14 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			it.rightX = 0
 			it.rightY = 0
 		}
+		// The PS edges survive: a finger still on the on-screen PS button is the same
+		// press, and must not open (or close) the overlay again with its next update.
+		val touchPs = touchPsDown
+		val mappingPs = mappingPsDown
 		touchControllerState = ControllerState()
 		touchMappingState = ControllerState()
+		touchPsDown = touchPs
+		mappingPsDown = mappingPs
 	}
 
 	// A controller that disconnects (battery, cable, Bluetooth) never sends the
@@ -416,7 +451,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 
 	private fun controllerStateUpdated()
 	{
-		val state = controllerState
+		// The buttons of the overlay (sendButtonTap) are the one input that still goes out.
+		val state = if(suppressed) ControllerState(buttons = keyControllerState.buttons) else controllerState
 		controllerStateChangedCallback?.let { it(state) }
 		val share = (state.buttons and ControllerState.BUTTON_SHARE) != 0U
 		if(share != sharePressed)
@@ -431,6 +467,18 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		//Log.i("StreamSession", "key event $event")
 		if(event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP)
 			return false
+
+		// D-pad keys Android makes up from a stick or hat nobody handled (the overlay
+		// leaves them to it for the focus). Their repeats can arrive after it closes and
+		// no release ever follows, so they never count as presses; the hat itself
+		// arrives through onGenericMotionEvent.
+		if(event.flags and KeyEvent.FLAG_FALLBACK != 0 && when(event.keyCode)
+			{
+				KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+				KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+				else -> false
+			})
+			return true
 
 		if(psComboEnabled && (event.keyCode == KeyEvent.KEYCODE_BUTTON_START ||
 				event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT ||

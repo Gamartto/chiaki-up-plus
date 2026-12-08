@@ -59,6 +59,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		// The console's name, for the title of the stream overlay.
 		const val EXTRA_HOST_NAME = "host_name"
 		private const val HIDE_UI_TIMEOUT_MS = 2000L
+		private const val OVERLAY_LONG_PRESS_MS = 500L
 		private const val RP_IN_USE_MAX_RETRIES = 4
 		private const val RP_IN_USE_RETRY_MS = 2500L
 		private const val SESSION_RELEASE_GRACE_MS = 2500L
@@ -693,6 +694,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		{
 			binding.statsText.text = getString(R.string.stream_stats_label)
 			binding.overlayStatus.text = videoLabel()
+			// No session (reconnecting): the next one counts from zero again.
+			statsLastSample = 0L
 			return
 		}
 
@@ -714,7 +717,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		val hdrRequested = stats.size > 15 && stats[15] != 0L
 		val outputTransfer = if(stats.size > 16) stats[16] else 0L
 
-		if(statsLastSample == 0L)
+		// Counters going backwards are a new session: start the baseline again.
+		if(statsLastSample == 0L || bytes < statsLastBytes || received < statsLastReceived)
 		{
 			statsLastSample = now
 			statsLastBytes = bytes
@@ -1021,9 +1025,16 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			overlayConfirmArmed = false
 			overlayBackCallback.isEnabled = true
 			// From here on the overlay has the input: whatever the controller or the
-			// touch screen was holding is released on the console.
+			// touch screen was holding is released on the console. The screenshot
+			// trigger first, or releasing Create would count as a tap.
+			screenshotHandler.removeCallbacks(screenshotHoldRunnable)
+			screenshotTrigger.reset()
 			binding.controlsContainer.reset()
 			viewModel.input.reset()
+			viewModel.input.suppressed = true
+			binding.overlay.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+			// Last opening's numbers would show until the first new sample.
+			binding.overlayStatus.text = videoLabel()
 			// The hotspot sits above everything and would steal touches from the overlay.
 			binding.hiddenPsHotspot.visibility = View.GONE
 			updateHdrButton()
@@ -1055,6 +1066,10 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		overlayShown = false
 		overlayConfirmArmed = false
 		overlayBackCallback.isEnabled = false
+		viewModel.input.suppressed = false
+		// Nothing in the hidden overlay may keep or take the focus: a keyboard Enter
+		// would press Disconnect behind the game.
+		binding.overlay.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
 		currentFocus?.clearFocus()
 		if(Preferences(this).hiddenPsEnabled && hotspotFits)
 			binding.hiddenPsHotspot.visibility = View.VISIBLE
@@ -1064,7 +1079,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			{
 				override fun onAnimationEnd(animation: Animator)
 				{
-					binding.overlay.isGone = true
+					// Also called when a quick reopen cancels this fade: then it stays.
+					if(!overlayShown)
+						binding.overlay.isGone = true
 				}
 			})
 		refreshStatsPolling()
@@ -1106,7 +1123,10 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 				{
 					overlayConfirmArmed = false
 					val focused = currentFocus
-					if(focused != null && focused !== binding.overlay)
+					// Held A on the PS tile is the held PS (home screen), as a long touch is.
+					if(focused === binding.overlayPsButton && event.eventTime - event.downTime >= OVERLAY_LONG_PRESS_MS)
+						focused.performLongClick()
+					else if(focused != null && focused !== binding.overlay)
 						focused.performClick()
 					else
 						binding.overlayPsButton.requestFocusFromTouch()
