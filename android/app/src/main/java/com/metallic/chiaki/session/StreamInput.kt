@@ -38,7 +38,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	var touchControllerState = ControllerState()
 		set(value)
 		{
-			field = value
+			field = interceptPs(value, touchPsDown)
+			touchPsDown = (value.buttons and ControllerState.BUTTON_PS) != 0U
 			controllerStateUpdated()
 		}
 
@@ -46,9 +47,60 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	var touchMappingState = ControllerState()
 		set(value)
 		{
-			field = value
+			field = interceptPs(value, mappingPsDown)
+			mappingPsDown = (value.buttons and ControllerState.BUTTON_PS) != 0U
 			controllerStateUpdated()
 		}
+
+	/**
+	 * Called instead of sending PS when the PS button opens the stream overlay. The
+	 * argument says whether it came from a controller (true) or the touch screen, so
+	 * the overlay knows whether to put the focus on its first button.
+	 */
+	var psButtonCallback: ((fromController: Boolean) -> Unit)? = null
+
+	// Read on every press, so the setting applies immediately.
+	private val psOpensOverlay get() = preferences.psOpensOverlay && psButtonCallback != null
+
+	private var touchPsDown = false
+	private var mappingPsDown = false
+
+	// The PS button of the on-screen controls (or a touch mapping zone): opens the
+	// overlay on the press and never reaches the console while the setting is on.
+	private fun interceptPs(value: ControllerState, wasDown: Boolean): ControllerState
+	{
+		val down = (value.buttons and ControllerState.BUTTON_PS) != 0U
+		if(!down || !psOpensOverlay)
+			return value
+		if(!wasDown)
+			psButtonCallback?.invoke(false)
+		return value.copy(buttons = value.buttons and ControllerState.BUTTON_PS.inv())
+	}
+
+	/** A PS press from anything that is not a gamepad key: the combo, the hidden button. */
+	fun psPressed(fromController: Boolean)
+	{
+		if(psOpensOverlay)
+			psButtonCallback?.invoke(fromController)
+		else
+			sendPsTap()
+	}
+
+	// Releases of the presses sent by the overlay buttons, one per button.
+	private val tapReleases = HashMap<UInt, Runnable>()
+
+	/** Presses [mask] for [durationMs], as the buttons of the stream overlay do. */
+	fun sendButtonTap(mask: UInt, durationMs: Long = BUTTON_TAP_MS)
+	{
+		setKeyButton(mask, true)
+		tapReleases.remove(mask)?.let { mainHandler.removeCallbacks(it) }
+		val release = Runnable {
+			tapReleases.remove(mask)
+			setKeyButton(mask, false)
+		}
+		tapReleases[mask] = release
+		mainHandler.postDelayed(release, durationMs)
+	}
 
 	private val swapCrossMoon = preferences.swapCrossMoon
 
@@ -188,7 +240,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 					comboActive = true
 					cancelPendingComboEmits()
 					releaseComboEmits(false)
-					sendPsTap()
+					psPressed(true)
 				}
 				else if(isStart || isSelect)
 				{
@@ -305,6 +357,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	{
 		mainHandler.removeCallbacksAndMessages(null)
 		psReleaseRunnable = null
+		tapReleases.clear()
 		startPendingRunnable = null
 		selectPendingRunnable = null
 		startTapRunnable = null
@@ -385,6 +438,14 @@ class StreamInput(val context: Context, val preferences: Preferences)
 				event.keyCode == KeyEvent.KEYCODE_BUTTON_R1))
 		{
 			handleComboKey(event, event.keyCode)
+			return true
+		}
+
+		// The overlay takes the PS button; the release that follows is swallowed too.
+		if(psOpensOverlay && (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE || event.keyCode == KeyEvent.KEYCODE_BUTTON_C))
+		{
+			if(event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+				psButtonCallback?.invoke(true)
 			return true
 		}
 
@@ -475,6 +536,10 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	companion object
 	{
 		private const val PS_TAP_MS = 80L
+		// A button of the overlay: long enough for every console to register it.
+		const val BUTTON_TAP_MS = 100L
+		// Held PS: the console goes to the home screen instead of the control center.
+		const val PS_HOLD_MS = 1500L
 		// Long enough for three buttons pressed together; short enough that a
 		// lone Options/Share press is not felt as a delay.
 		private const val COMBO_WINDOW_MS = 120L

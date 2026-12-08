@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/surface_high" />
-    <corners android:radius="14dp" />
-</shape>
+<!-- Rows of the stream overlay. The focused one gets the accent outline, so the
+     overlay can be walked with a controller. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface_high" />
+            <stroke android:width="2dp" android:color="@color/primary" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface_high" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</selector>

@@ -56,6 +56,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	companion object
 	{
 		const val EXTRA_CONNECT_INFO = "connect_info"
+		// The console's name, for the title of the stream overlay.
+		const val EXTRA_HOST_NAME = "host_name"
 		private const val HIDE_UI_TIMEOUT_MS = 2000L
 		private const val RP_IN_USE_MAX_RETRIES = 4
 		private const val RP_IN_USE_RETRY_MS = 2500L
@@ -117,7 +119,6 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		binding.onScreenControlsSwitch.setOnCheckedChangeListener { _, isChecked ->
 			viewModel.setOnScreenControlsEnabled(isChecked)
 			applyTouchMapping()
-			showOverlay()
 		}
 
 		// Touch mapping: the controls container turns zone touches into buttons.
@@ -125,11 +126,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.subscribe { viewModel.input.touchMappingState = it }
 			.addTo(controlsDisposable)
 		binding.touchMappingButton.setOnClickListener { showTouchMappingDialog() }
-		binding.streamMenuCloseButton.setOnClickListener { hideOverlay() }
-		// The menu closes on its own after a while; using it (scrolling on a short
-		// screen included) starts that wait again.
-		binding.streamMenuPanel.setOnScrollChangeListener { _, _, _, _, _ -> postponeOverlayHide() }
-		binding.streamMenuPanel.setOnTouchListener { _, _ -> postponeOverlayHide(); false }
+		setupOverlay()
 		applyTouchMapping()
 
 		viewModel.touchpadOnlyEnabled.observe(this, Observer {
@@ -140,7 +137,6 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		})
 		binding.touchpadOnlySwitch.setOnCheckedChangeListener { _, isChecked ->
 			viewModel.setTouchpadOnlyEnabled(isChecked)
-			showOverlay()
 		}
 
 		// The simulation is worth nothing if changing it forces a reconnect: apply it to
@@ -164,31 +160,25 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			viewModel.setStatsEnabled(true)
 
 		viewModel.statsEnabled.observe(this, Observer {
-			// Syncing the switch must not look like the user flipping it: the
-			// listener below shows the overlay, which then stayed on screen.
-			suppressSwitchCallback = true
-			if(binding.statsSwitch.isChecked != it)
-				binding.statsSwitch.isChecked = it
-			suppressSwitchCallback = false
 			binding.statsText.visibility = if(it) View.VISIBLE else View.GONE
 			if(it)
-			{
 				applyStatsPosition()
-				startStatsPolling()
-			}
-			else
-				stopStatsPolling()
+			updateStatsButton()
+			refreshStatsPolling()
 		})
-		binding.statsSwitch.setOnCheckedChangeListener { _, isChecked ->
-			if(suppressSwitchCallback)
-				return@setOnCheckedChangeListener
-			viewModel.setStatsEnabled(isChecked)
-			showOverlay()
+		// Off → compact → full → off.
+		binding.statsButton.setOnClickListener {
+			val preferences = Preferences(this)
+			when
+			{
+				viewModel.statsEnabled.value != true -> { preferences.statsDetailed = false; viewModel.setStatsEnabled(true) }
+				!preferences.statsDetailed -> { preferences.statsDetailed = true; updateStatsButton() }
+				else -> viewModel.setStatsEnabled(false)
+			}
 		}
 
 		binding.displayModeToggle.addOnButtonCheckedListener { _, _, _ ->
 			adjustStreamViewAspect()
-			showOverlay()
 		}
 
 		//viewModel.session.attachToTextureView(textureView)
@@ -242,7 +232,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	private var rpInUseRetries = 0
 	private val reconnectHandler = Handler(Looper.getMainLooper())
 	private var lossSimulationListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
-	private var suppressSwitchCallback = false
+	private var statsPolling = false
 	private val statsHandler = Handler(Looper.getMainLooper())
 	private var statsLastSample = 0L
 	private var statsLastBytes = 0L
@@ -388,7 +378,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			"while_press" -> HiddenPsHotspotView.Visibility.ON_PRESS
 			else -> HiddenPsHotspotView.Visibility.NEVER
 		}
-		hotspot.onTrigger = { viewModel.session.input.sendPsTap() }
+		// The same PS as a controller's: opens the overlay when that setting is on.
+		hotspot.onTrigger = { viewModel.session.input.psPressed(false) }
 		hotspot.visibility = if(overlayShown) View.GONE else View.VISIBLE
 		hotspot.requestLayout()
 	}
@@ -580,6 +571,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					// The new profile is stored before waiting: if the screen is paused
 					// meanwhile, onResume reconnects with it.
 					viewModel.session.shutdownForProfile(preferences.videoProfile(viewModel.session.connectInfo.ps5))
+					hideOverlay()
+					showReconnectCard(if(mbps <= 0) getString(R.string.stream_reconnecting)
+						else getString(R.string.stream_bitrate_reconnecting, mbps))
 					reconnectHandler.postDelayed({ viewModel.session.resume() }, SESSION_RELEASE_GRACE_MS)
 				}
 			}
@@ -611,23 +605,64 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		reconnectHandler.removeCallbacksAndMessages(null)
 		session.shutdownForCodec(codec)
 		updateHdrButton()
-		Toast.makeText(this, if(toHdr) R.string.stream_hdr_reconnecting_on else R.string.stream_hdr_reconnecting_off, Toast.LENGTH_SHORT).show()
+		hideOverlay()
+		showReconnectCard(getString(if(toHdr) R.string.stream_hdr_reconnecting_on else R.string.stream_hdr_reconnecting_off))
 		// The console needs a moment to release the previous session.
 		reconnectHandler.postDelayed({ viewModel.session.resume() }, SESSION_RELEASE_GRACE_MS)
 	}
 
-	private fun startStatsPolling()
+	// One sampling loop feeds the statistics and the overlay's status line, and runs
+	// while either is on screen.
+	private fun refreshStatsPolling()
 	{
-		// Counters of a new session (bitrate change, reconnect) start again from zero.
-		statsLastSample = 0L
-		statsHandler.removeCallbacks(statsRunnable)
-		statsHandler.post(statsRunnable)
+		val wanted = screenResumed && (viewModel.statsEnabled.value == true || overlayShown)
+		if(wanted && !statsPolling)
+		{
+			statsPolling = true
+			// The counters are cumulative: the first sample only sets the baseline.
+			statsLastSample = 0L
+			statsHandler.removeCallbacks(statsRunnable)
+			statsHandler.post(statsRunnable)
+		}
+		else if(!wanted && statsPolling)
+		{
+			statsPolling = false
+			statsHandler.removeCallbacks(statsRunnable)
+		}
 	}
 
-	private fun stopStatsPolling()
+	private fun updateStatsButton()
 	{
-		statsHandler.removeCallbacks(statsRunnable)
+		binding.statsButton.setText(when
+		{
+			viewModel.statsEnabled.value != true -> R.string.stream_stats_off
+			Preferences(this).statsDetailed -> R.string.stream_stats_full
+			else -> R.string.stream_stats_compact
+		})
 	}
+
+	// "1080p60 · H265": what the stream was asked for.
+	private fun videoLabel(): String
+	{
+		val profile = viewModel.session.connectInfo.videoProfile
+		val codec = if(profile.codec == com.gameblabla.chiaki.lib.Codec.CODEC_H264) "H264" else "H265"
+		return "${profile.height}p${profile.maxFPS} · $codec"
+	}
+
+	private fun streamColor(good: Boolean, warn: Boolean) =
+		androidx.core.content.ContextCompat.getColor(this,
+			if(good) R.color.stream_good else if(warn) R.color.stream_warn else R.color.stream_bad)
+
+	private fun android.text.SpannableStringBuilder.appendColored(text: String, color: Int)
+	{
+		val start = length
+		append(text)
+		setSpan(android.text.style.ForegroundColorSpan(color), start, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+	}
+
+	// Ping under 30 ms and loss under 1 % play fine; past 60 ms or 5 % it shows.
+	private fun pingColor(ms: Double) = streamColor(ms < 30.0, ms < 60.0)
+	private fun lossColor(percent: Double) = streamColor(percent < 1.0, percent < 5.0)
 
 	// Top by default, bottom when the user asks for it. The bottom variant keeps
 	// clear of the on-screen controls along the bottom edge.
@@ -657,6 +692,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		if(stats == null || stats.size < 4)
 		{
 			binding.statsText.text = getString(R.string.stream_stats_label)
+			binding.overlayStatus.text = videoLabel()
 			return
 		}
 
@@ -708,7 +744,24 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			else -> " · SDR"
 		}
 		val fsr = if(viewModel.session.fsrActive) " · FSR" else ""
-		val line = String.format(Locale.US, "%.1f Mbps · %.1f%% lost · %.0f ms", mbps, loss, rttMs) + range + fsr
+		val numbers = android.text.SpannableStringBuilder().apply {
+			append(String.format(Locale.US, "%.1f Mbps · ", mbps))
+			appendColored(String.format(Locale.US, "%.0f ms", rttMs), pingColor(rttMs))
+			append(" · ")
+			appendColored(String.format(Locale.US, "%.1f%% lost", loss), lossColor(loss))
+		}
+		// Compact: the numbers on one line. Full: what is streaming above them.
+		val line = android.text.SpannableStringBuilder()
+		if(Preferences(this).statsDetailed)
+			line.append(videoLabel()).append(range).append(fsr).append("\n").append(numbers)
+		else
+			line.append(numbers).append(range).append(fsr)
+
+		if(overlayShown)
+			binding.overlayStatus.text = android.text.SpannableStringBuilder()
+				.append(videoLabel()).append(range).append(fsr)
+				.append(String.format(Locale.US, " · %.1f Mbps · ", mbps))
+				.apply { appendColored(String.format(Locale.US, "%.0f ms", rttMs), pingColor(rttMs)) }
 
 		// Second line only for diagnostics: the loss simulation armed, or verbose logging
 		// on. In an ordinary session the overlay stays one clean line, because these
@@ -731,7 +784,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		if(simulatedLoss > 0)
 			detail.append(String.format(Locale.US, " · sim 1/%d", simulatedLoss))
 
-		binding.statsText.text = line + detail
+		if(viewModel.statsEnabled.value == true)
+			binding.statsText.text = line.append(detail)
 
 		statsLastSample = now
 		statsLastBytes = bytes
@@ -826,13 +880,10 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	override fun onResume()
 	{
 		super.onResume()
-		// The LiveData observer owns the polling loop: starting a second chain
-		// here made the sample windows uneven and the fps readout jump.
+		screenResumed = true
 		if(viewModel.statsEnabled.value == true)
-		{
 			applyStatsPosition()
-			startStatsPolling()
-		}
+		refreshStatsPolling()
 		hideSystemUI()
 		acquireWifiLock()
 		// Back from the profile editor, or from Settings: pick up any change.
@@ -843,9 +894,11 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	override fun onPause()
 	{
-		statsHandler.removeCallbacks(statsRunnable)
+		screenResumed = false
+		refreshStatsPolling()
 		// A reconnect still waiting would reopen the session in the background.
 		reconnectHandler.removeCallbacksAndMessages(null)
+		hideReconnectCard()
 		watchdogHandler.removeCallbacks(videoWatchdog)
 		super.onPause()
 		binding.controlsContainer.reset()
@@ -873,6 +926,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		screenshotHandler.removeCallbacksAndMessages(null)
 		// The input outlives this screen (ViewModel): do not leave it pointing here.
 		viewModel.input.shareButtonCallback = null
+		viewModel.input.psButtonCallback = null
 		// Without its listeners, so dismissing does not act on a dying screen.
 		dialog?.setOnDismissListener(null)
 		dialog?.dismiss()
@@ -889,54 +943,119 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	}
 
 	private val hideSystemUIRunnable = Runnable { hideSystemUI() }
-	private val hideOverlayRunnable = Runnable { hideOverlay() }
 
-	override fun onSystemUiVisibilityChange(visibility: Int)
+	private var screenResumed = false
+	// A (confirm) went down while the overlay was up; the click happens on its release.
+	private var overlayConfirmArmed = false
+
+	// Back closes the overlay; with the overlay closed it does what it always did.
+	private val overlayBackCallback = object: androidx.activity.OnBackPressedCallback(false)
 	{
-		if(visibility and View.SYSTEM_UI_FLAG_FULLSCREEN == 0)
-			showOverlay()
-		else
+		override fun handleOnBackPressed() = hideOverlay()
+	}
+
+	private fun setupOverlay()
+	{
+		binding.overlayTitle.text = intent.getStringExtra(EXTRA_HOST_NAME) ?: viewModel.session.connectInfo.host
+		binding.overlayStatus.text = videoLabel()
+		binding.streamMenuCloseButton.setOnClickListener { hideOverlay() }
+		binding.overlayDisconnectButton.setOnClickListener { finish() }
+
+		// The console's own buttons, for controllers that lack them and for PS itself
+		// when the PS button opens this overlay. Each press closes it, so what the
+		// console does next is visible.
+		val input = viewModel.input
+		fun consoleButton(view: View, mask: UInt)
+		{
+			view.setOnClickListener {
+				input.sendButtonTap(mask)
+				hideOverlay()
+			}
+		}
+		consoleButton(binding.overlayPsButton, com.gameblabla.chiaki.lib.ControllerState.BUTTON_PS)
+		consoleButton(binding.overlayCreateButton, com.gameblabla.chiaki.lib.ControllerState.BUTTON_SHARE)
+		consoleButton(binding.overlayOptionsButton, com.gameblabla.chiaki.lib.ControllerState.BUTTON_OPTIONS)
+		consoleButton(binding.overlayTouchpadButton, com.gameblabla.chiaki.lib.ControllerState.BUTTON_TOUCHPAD)
+		// Held PS goes to the console's home screen; a tap opens its control center.
+		binding.overlayPsButton.setOnLongClickListener {
+			input.sendButtonTap(com.gameblabla.chiaki.lib.ControllerState.BUTTON_PS, StreamInput.PS_HOLD_MS)
 			hideOverlay()
+			true
+		}
+		// The copy is taken from the video surface, so the overlay is never in it.
+		binding.overlayScreenshotButton.setOnClickListener {
+			hideOverlay()
+			takeLocalScreenshot()
+		}
+
+		binding.reconnectCancelButton.setOnClickListener {
+			reconnectHandler.removeCallbacksAndMessages(null)
+			finish()
+		}
+
+		// The PS button (or whatever stands in for it) toggles the overlay. Posted:
+		// it is called from inside the input's own event handling, and opening the
+		// overlay resets that input.
+		input.psButtonCallback = { fromController ->
+			binding.root.post {
+				if(isDestroyed)
+					return@post
+				if(overlayShown)
+					hideOverlay()
+				else
+					showOverlay(focusFirst = fromController)
+			}
+		}
+		onBackPressedDispatcher.addCallback(this, overlayBackCallback)
 	}
 
-	private fun showOverlay()
-	{
-		overlayShown = true
-		// While the UI is up the hotspot steps aside: at the bottom it would sit on
-		// top of the menu panel and steal touches from its switches.
-		if(Preferences(this).hiddenPsEnabled)
-			binding.hiddenPsHotspot.visibility = View.GONE
-		binding.overlay.isVisible = true
-		binding.overlay.animate()
-			.alpha(1.0f)
-			.setListener(object: AnimatorListenerAdapter()
-			{
-				override fun onAnimationEnd(animation: Animator)
-				{
-					binding.overlay.alpha = 1.0f
-				}
-			})
-		uiVisibilityHandler.removeCallbacks(hideSystemUIRunnable)
-		uiVisibilityHandler.postDelayed(hideSystemUIRunnable, HIDE_UI_TIMEOUT_MS)
-
-		// Hiding the system UI does not always deliver the visibility callback
-		// that used to be the only thing closing this bar, so it could stay on
-		// screen over the game. Close it on our own clock as well.
-		uiVisibilityHandler.removeCallbacks(hideOverlayRunnable)
-		uiVisibilityHandler.postDelayed(hideOverlayRunnable, HIDE_UI_TIMEOUT_MS + 1200L)
-	}
-
-	private fun postponeOverlayHide()
+	/**
+	 * Opens the overlay over the whole screen. It stays until it is closed (✕, B, PS,
+	 * Back or one of its buttons): it is a place to do something, not a banner.
+	 */
+	private fun showOverlay(focusFirst: Boolean = false)
 	{
 		if(!overlayShown)
-			return
-		uiVisibilityHandler.removeCallbacks(hideOverlayRunnable)
-		uiVisibilityHandler.postDelayed(hideOverlayRunnable, HIDE_UI_TIMEOUT_MS + 1200L)
+		{
+			overlayShown = true
+			overlayConfirmArmed = false
+			overlayBackCallback.isEnabled = true
+			// From here on the overlay has the input: whatever the controller or the
+			// touch screen was holding is released on the console.
+			binding.controlsContainer.reset()
+			viewModel.input.reset()
+			// The hotspot sits above everything and would steal touches from the overlay.
+			binding.hiddenPsHotspot.visibility = View.GONE
+			updateHdrButton()
+			updateBitrateButton()
+			updateStatsButton()
+			binding.overlay.isVisible = true
+			binding.overlay.animate()
+				.alpha(1.0f)
+				.setListener(object: AnimatorListenerAdapter()
+				{
+					override fun onAnimationEnd(animation: Animator)
+					{
+						binding.overlay.alpha = 1.0f
+					}
+				})
+			refreshStatsPolling()
+		}
+		// Opened from a controller: put the focus on PS so it can be walked at once.
+		if(focusFirst)
+			binding.overlayPsButton.requestFocusFromTouch()
+		uiVisibilityHandler.removeCallbacks(hideSystemUIRunnable)
+		uiVisibilityHandler.postDelayed(hideSystemUIRunnable, HIDE_UI_TIMEOUT_MS)
 	}
 
 	private fun hideOverlay()
 	{
+		if(!overlayShown)
+			return
 		overlayShown = false
+		overlayConfirmArmed = false
+		overlayBackCallback.isEnabled = false
+		currentFocus?.clearFocus()
 		if(Preferences(this).hiddenPsEnabled && hotspotFits)
 			binding.hiddenPsHotspot.visibility = View.VISIBLE
 		binding.overlay.animate()
@@ -948,6 +1067,68 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					binding.overlay.isGone = true
 				}
 			})
+		refreshStatsPolling()
+		hideSystemUI()
+	}
+
+	// A swipe from the edge brings the system bars, and with them the overlay. The
+	// bars hiding again does not close it.
+	override fun onSystemUiVisibilityChange(visibility: Int)
+	{
+		// Only with the stream in front: a dialog (PIN, console keyboard) can bring the
+		// bars too, and must not leave the overlay open behind it.
+		if(visibility and View.SYSTEM_UI_FLAG_FULLSCREEN == 0 && hasWindowFocus())
+			showOverlay()
+	}
+
+	// While the overlay is up the controller walks it and nothing reaches the console:
+	// the d-pad (or the stick, turned into d-pad keys by Android) moves the focus, A
+	// presses, B or PS closes, and every other button is swallowed.
+	private fun dispatchOverlayKey(event: KeyEvent): Boolean
+	{
+		val down = event.action == KeyEvent.ACTION_DOWN
+		when(event.keyCode)
+		{
+			KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_C, KeyEvent.KEYCODE_BUTTON_B ->
+			{
+				if(down && event.repeatCount == 0)
+					hideOverlay()
+				return true
+			}
+			KeyEvent.KEYCODE_BUTTON_A ->
+			{
+				if(down)
+				{
+					if(event.repeatCount == 0)
+						overlayConfirmArmed = true
+				}
+				else if(event.action == KeyEvent.ACTION_UP && overlayConfirmArmed)
+				{
+					overlayConfirmArmed = false
+					val focused = currentFocus
+					if(focused != null && focused !== binding.overlay)
+						focused.performClick()
+					else
+						binding.overlayPsButton.requestFocusFromTouch()
+				}
+				return true
+			}
+		}
+		if(KeyEvent.isGamepadButton(event.keyCode))
+			return true
+		return super.dispatchKeyEvent(event)
+	}
+
+	private fun showReconnectCard(text: String)
+	{
+		binding.reconnectText.text = text
+		binding.reconnectCard.isVisible = true
+		binding.progressBar.isGone = true
+	}
+
+	private fun hideReconnectCard()
+	{
+		binding.reconnectCard.isGone = true
 	}
 
 	override fun onAttachedToWindow()
@@ -988,7 +1169,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private fun stateChanged(state: StreamState)
 	{
-		binding.progressBar.visibility = if(state == StreamStateConnecting) View.VISIBLE else View.GONE
+		// The reconnect card has its own progress bar.
+		binding.progressBar.visibility =
+			if(state == StreamStateConnecting && !binding.reconnectCard.isVisible) View.VISIBLE else View.GONE
+		// Done one way or the other; a console still busy shows it again below.
+		if(state !is StreamStateConnecting && state !is StreamStateIdle)
+			hideReconnectCard()
 
 		when(state)
 		{
@@ -1001,6 +1187,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					if(state.reason.isRemotePlayInUse && rpInUseRetries < RP_IN_USE_MAX_RETRIES)
 					{
 						rpInUseRetries++
+						showReconnectCard(getString(R.string.stream_console_busy_retry))
 						reconnectHandler.postDelayed({ reconnect() }, RP_IN_USE_RETRY_MS)
 						return
 					}
@@ -1159,8 +1346,21 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	private fun adjustStreamViewAspect() = adjustSurfaceViewAspect()
 
-	override fun dispatchKeyEvent(event: KeyEvent) = viewModel.input.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
-	override fun onGenericMotionEvent(event: MotionEvent) = viewModel.input.onGenericMotionEvent(event) || super.onGenericMotionEvent(event)
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean
+	{
+		if(overlayShown)
+			return dispatchOverlayKey(event)
+		return viewModel.input.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
+	}
+
+	// With the overlay up the sticks are left to Android, which turns them into d-pad
+	// keys for the focus; nothing goes to the console.
+	override fun onGenericMotionEvent(event: MotionEvent): Boolean
+	{
+		if(overlayShown)
+			return super.onGenericMotionEvent(event)
+		return viewModel.input.onGenericMotionEvent(event) || super.onGenericMotionEvent(event)
+	}
 }
 
 enum class TransformMode

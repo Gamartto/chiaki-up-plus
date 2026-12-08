@@ -51,7 +51,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.fsrEnabledKey to Binding({ preferences.fsrEnabled }, { v: Boolean -> preferences.fsrEnabled = v }),
 		preferences.touchMappingEnabledKey to Binding({ preferences.touchMappingEnabled }, { v: Boolean -> preferences.touchMappingEnabled = v }),
 		preferences.screenshotEnabledKey to Binding({ preferences.screenshotEnabled }, { v: Boolean -> preferences.screenshotEnabled = v }),
-		preferences.hdrStreamButtonKey to Binding({ preferences.hdrStreamButton }, { v: Boolean -> preferences.hdrStreamButton = v })
+		preferences.hdrStreamButtonKey to Binding({ preferences.hdrStreamButton }, { v: Boolean -> preferences.hdrStreamButton = v }),
+		preferences.psOpensOverlayKey to Binding({ preferences.psOpensOverlay }, { v: Boolean -> preferences.psOpensOverlay = v })
 	)
 
 	private val strings = mapOf(

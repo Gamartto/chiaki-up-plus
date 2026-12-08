@@ -18,6 +18,13 @@
     <color name="stream_text">@android:color/white</color>
     <color name="stream_background">@android:color/black</color>
     <color name="stream_overlay_background">#E60f1218</color>
+    <!-- Behind the full-screen overlay: the game stays visible, dimmed. -->
+    <color name="stream_overlay_scrim">#D908090C</color>
+    <color name="stream_stats_background">#99000000</color>
+    <!-- Ping and loss in the statistics: fine, worth watching, causing trouble. -->
+    <color name="stream_good">#7fd48a</color>
+    <color name="stream_warn">#f0c060</color>
+    <color name="stream_bad">#f09595</color>
 
     <color name="floating_action_button_speed_dial_background">#222836</color>
     <color name="floating_action_button_speed_dial_tint">#eef1f8</color>

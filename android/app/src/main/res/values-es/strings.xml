@@ -97,7 +97,7 @@
     <string name="video_loss_mode_short_repair">Reparar</string>
     <string name="video_loss_mode_short_freeze">Congelar</string>
     <string name="stream_menu_title">Menú</string>
-    <string name="stream_menu_display">Pantalla</string>
+    <string name="stream_menu_display">Imagen</string>
     <string name="stream_menu_close">Cerrar menú</string>
     <string name="touch_mapping_off">Desactivado</string>
     <string name="touch_mapping_default_name">Mi perfil</string>
@@ -227,4 +227,20 @@
     </string-array>
     <string name="preferences_disclaimer_title">Aviso legal</string>
     <string name="preferences_disclaimer_summary">Proyecto personal entregado AS IS, sin garantía ni soporte. Cliente no oficial, sin relación con Sony Interactive Entertainment. Según los Terms of Service de PlayStation, usar software no autorizado para acceder a sus servicios no está permitido y puede causar la suspensión de tu cuenta o consola. Úsalo bajo tu propio riesgo.</string>
+    <string name="stream_disconnect">Desconectar</string>
+    <string name="stream_menu_console">Consola</string>
+    <string name="stream_menu_touch">Pantalla táctil</string>
+    <string name="stream_menu_stream">Stream</string>
+    <string name="stream_overlay_create">Create</string>
+    <string name="stream_overlay_options">Options</string>
+    <string name="stream_overlay_touchpad_click">Clic del touchpad</string>
+    <string name="stream_overlay_screenshot">Captura en este dispositivo</string>
+    <string name="stream_overlay_hint">B o PS cierra · A elige · Mantén la tarjeta PS para ir al inicio</string>
+    <string name="stream_stats_off">Estadísticas · Desactivadas</string>
+    <string name="stream_stats_compact">Estadísticas · Compactas</string>
+    <string name="stream_stats_full">Estadísticas · Completas</string>
+    <string name="stream_reconnecting">Reconectando…</string>
+    <string name="stream_console_busy_retry">La consola todavía está liberando la sesión anterior. Reintentando…</string>
+    <string name="preferences_ps_overlay_title">El botón PS abre el overlay</string>
+    <string name="preferences_ps_overlay_summary">El botón PS de cualquier mando, de los controles en pantalla, el combo Start + Select y el botón PS oculto abren el overlay del stream en lugar de ir a la consola. El overlay tiene su propio botón PS: tócalo para el centro de control y mantenlo para ir al inicio. Desactivado, el PS va directo a la consola. Se aplica al instante.</string>
 </resources>
