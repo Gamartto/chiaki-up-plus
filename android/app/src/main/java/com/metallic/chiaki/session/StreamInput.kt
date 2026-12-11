@@ -38,8 +38,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	var touchControllerState = ControllerState()
 		set(value)
 		{
-			field = interceptPs(value, touchPsDown)
-			touchPsDown = (value.buttons and ControllerState.BUTTON_PS) != 0U
+			field = value
 			controllerStateUpdated()
 		}
 
@@ -47,23 +46,21 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	var touchMappingState = ControllerState()
 		set(value)
 		{
-			field = interceptPs(value, mappingPsDown)
-			mappingPsDown = (value.buttons and ControllerState.BUTTON_PS) != 0U
+			field = value
 			controllerStateUpdated()
 		}
 
 	/**
 	 * Called instead of sending PS when the PS button opens the stream overlay. The
 	 * argument says whether it came from a controller (true) or the touch screen, so
-	 * the overlay knows whether to put the focus on its first button.
+	 * the overlay knows whether to put the focus on its first button. The PS button of
+	 * the on-screen controls (and of touch mapping) is not one of them: on the screen
+	 * it is the console's PS, and the overlay is a swipe from the edge away.
 	 */
 	var psButtonCallback: ((fromController: Boolean) -> Unit)? = null
 
 	// Read on every press, so the setting applies immediately.
 	private val psOpensOverlay get() = preferences.psOpensOverlay && psButtonCallback != null
-
-	private var touchPsDown = false
-	private var mappingPsDown = false
 
 	/**
 	 * While true (the stream overlay is open) the console gets a neutral controller:
@@ -78,18 +75,6 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			field = value
 			controllerStateUpdated()
 		}
-
-	// The PS button of the on-screen controls (or a touch mapping zone): opens the
-	// overlay on the press and never reaches the console while the setting is on.
-	private fun interceptPs(value: ControllerState, wasDown: Boolean): ControllerState
-	{
-		val down = (value.buttons and ControllerState.BUTTON_PS) != 0U
-		if(!down || !psOpensOverlay)
-			return value
-		if(!wasDown)
-			psButtonCallback?.invoke(false)
-		return value.copy(buttons = value.buttons and ControllerState.BUTTON_PS.inv())
-	}
 
 	/** A PS press from anything that is not a gamepad key: the combo, the hidden button. */
 	fun psPressed(fromController: Boolean)
@@ -407,14 +392,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			it.rightX = 0
 			it.rightY = 0
 		}
-		// The PS edges survive: a finger still on the on-screen PS button is the same
-		// press, and must not open (or close) the overlay again with its next update.
-		val touchPs = touchPsDown
-		val mappingPs = mappingPsDown
 		touchControllerState = ControllerState()
 		touchMappingState = ControllerState()
-		touchPsDown = touchPs
-		mappingPsDown = mappingPs
 	}
 
 	// A controller that disconnects (battery, cable, Bluetooth) never sends the
