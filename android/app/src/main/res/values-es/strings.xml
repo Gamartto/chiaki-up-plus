@@ -242,5 +242,5 @@
     <string name="stream_reconnecting">Reconectando…</string>
     <string name="stream_console_busy_retry">La consola todavía está liberando la sesión anterior. Reintentando…</string>
     <string name="preferences_ps_overlay_title">El botón PS abre el overlay</string>
-    <string name="preferences_ps_overlay_summary">El botón PS de cualquier mando, de los controles en pantalla, el combo Start + Select y el botón PS oculto abren el overlay del stream en lugar de ir a la consola. El overlay tiene su propio botón PS: tócalo para el centro de control y mantenlo para ir al inicio. Desactivado, el PS va directo a la consola. Se aplica al instante.</string>
+    <string name="preferences_ps_overlay_summary">El botón PS de un mando físico, el combo Start + Select y el botón PS oculto abren el overlay del stream en lugar de ir a la consola. El overlay tiene su propio botón PS: tócalo para el centro de control y mantenlo para ir al inicio. El PS de los controles en pantalla siempre va a la consola. Desactivado, el PS va directo a la consola. Se aplica al instante.</string>
 </resources>

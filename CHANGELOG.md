@@ -13,9 +13,9 @@ each entry says which upstream release it was rebased on.
   stays open until it is closed with ✕, B, PS or Back, and it can be walked with a
   controller: d-pad or stick to move, A to press. While it is open nothing reaches
   the console except what its buttons send.
-- **PS button opens the overlay** (new setting, on by default): the PS button of any
-  controller, the on-screen controls, the Start + Select combo and the hidden PS
-  button open the overlay. Its PS tile sends PS to the console: tap for the control
+- **PS button opens the overlay** (new setting, on by default): the PS button of a
+  physical controller, the Start + Select combo and the hidden PS button open the
+  overlay. The PS button of the on-screen controls still goes to the console. Its PS tile sends PS to the console: tap for the control
   center, hold for the home screen. Off sends PS straight to the console as before.
 - **Statistics in three levels** from the overlay: off, compact (bitrate, ping, loss)
   and full (resolution, codec, HDR/FSR above the numbers). Ping and loss are green,
