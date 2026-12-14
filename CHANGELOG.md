@@ -5,6 +5,11 @@ each entry says which upstream release it was rebased on.
 
 ## Unreleased
 
+- The Start + Select combo and the hidden PS button send PS to the console again
+  instead of opening the stream overlay. The overlay opens with a swipe from the
+  edge and, with "PS button opens the overlay" on, the PS button of a physical
+  controller; with that setting off, only the swipe opens it.
+
 ## 1.7.2
 
 - **Console captures** in the stream overlay (PS5): "Console screenshot" and "Save

@@ -76,15 +76,6 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			controllerStateUpdated()
 		}
 
-	/** A PS press from anything that is not a gamepad key: the combo, the hidden button. */
-	fun psPressed(fromController: Boolean)
-	{
-		if(psOpensOverlay)
-			psButtonCallback?.invoke(fromController)
-		else
-			sendPsTap()
-	}
-
 	// Releases of the presses sent by the overlay buttons, one per button.
 	private val tapReleases = HashMap<UInt, Runnable>()
 
@@ -241,7 +232,9 @@ class StreamInput(val context: Context, val preferences: Preferences)
 					comboActive = true
 					cancelPendingComboEmits()
 					releaseComboEmits(false)
-					psPressed(true)
+					// The combo stands in for a missing PS button: it is the console's PS,
+					// never the overlay.
+					sendPsTap()
 				}
 				else if(isStart || isSelect)
 				{

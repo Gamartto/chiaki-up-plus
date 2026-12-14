@@ -379,8 +379,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			"while_press" -> HiddenPsHotspotView.Visibility.ON_PRESS
 			else -> HiddenPsHotspotView.Visibility.NEVER
 		}
-		// The same PS as a controller's: opens the overlay when that setting is on.
-		hotspot.onTrigger = { viewModel.session.input.psPressed(false) }
+		// The console's PS, like the on-screen controls' one; the overlay is a swipe away.
+		hotspot.onTrigger = { viewModel.session.input.sendPsTap() }
 		hotspot.visibility = if(overlayShown) View.GONE else View.VISIBLE
 		hotspot.requestLayout()
 	}
