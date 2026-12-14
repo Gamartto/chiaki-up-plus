@@ -327,6 +327,12 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getBoolean(hdrStreamButtonKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(hdrStreamButtonKey, value).apply() }
 
+	// "Save clip" in the stream overlay (PS5): a double Create for the console.
+	val overlayClipButtonKey get() = resources.getString(R.string.preferences_overlay_clip_button_key)
+	var overlayClipButton
+		get() = sharedPreferences.getBoolean(overlayClipButtonKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(overlayClipButtonKey, value).apply() }
+
 	val hdrModeKey get() = resources.getString(R.string.preferences_hdr_key)
 	var hdrMode: HdrMode
 		get() = HdrMode.fromValue(sharedPreferences.getString(hdrModeKey, null))

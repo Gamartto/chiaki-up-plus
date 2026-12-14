@@ -5,6 +5,12 @@ each entry says which upstream release it was rebased on.
 
 ## Unreleased
 
+- **Save clip** in the stream overlay (PS5): double-presses Create, which saves the
+  recent gameplay with the length set on the console (30 seconds by default; set it
+  in the console under Captures › Shortcuts for Create Button). It never triggers
+  the local screenshot. Can be hidden in Settings → "Save clip in the stream
+  overlay" (on by default).
+
 - **Stream overlay, full screen**: the stream menu is now an overlay over the whole
   screen, with the game dimmed behind it. A header shows the console, what is
   streaming and the live bitrate and ping, next to a **Disconnect** button. Three

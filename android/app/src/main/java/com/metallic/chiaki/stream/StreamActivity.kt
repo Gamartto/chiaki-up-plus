@@ -582,6 +582,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.show()
 	}
 
+	private fun updateClipButton()
+	{
+		binding.overlayClipButton.visibility =
+			if(viewModel.session.connectInfo.ps5 && Preferences(this).overlayClipButton) View.VISIBLE else View.GONE
+	}
+
 	private fun updateHdrButton()
 	{
 		val session = viewModel.session
@@ -988,6 +994,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			hideOverlay()
 			true
 		}
+		// The console saves its recent gameplay (double Create); closing first lets the
+		// next moments play on screen while it does.
+		binding.overlayClipButton.setOnClickListener {
+			input.sendCreateDoubleTap()
+			hideOverlay()
+		}
 		// The copy is taken from the video surface, so the overlay is never in it.
 		binding.overlayScreenshotButton.setOnClickListener {
 			hideOverlay()
@@ -1040,6 +1052,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			// The hotspot sits above everything and would steal touches from the overlay.
 			binding.hiddenPsHotspot.visibility = View.GONE
 			updateHdrButton()
+			updateClipButton()
 			updateBitrateButton()
 			updateStatsButton()
 			binding.overlay.isVisible = true

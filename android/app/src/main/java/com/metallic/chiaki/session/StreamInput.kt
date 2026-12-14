@@ -91,6 +91,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	/** Presses [mask] for [durationMs], as the buttons of the stream overlay do. */
 	fun sendButtonTap(mask: UInt, durationMs: Long = BUTTON_TAP_MS)
 	{
+		if(mask and ControllerState.BUTTON_SHARE != 0U)
+			cancelCreateDouble()
 		setKeyButton(mask, true)
 		tapReleases.remove(mask)?.let { mainHandler.removeCallbacks(it) }
 		val release = Runnable {
@@ -372,6 +374,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		mainHandler.removeCallbacksAndMessages(null)
 		psReleaseRunnable = null
 		tapReleases.clear()
+		createDoubleSteps.clear()
+		shareCallbackMuted = false
 		startPendingRunnable = null
 		selectPendingRunnable = null
 		startTapRunnable = null
@@ -427,6 +431,50 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	 */
 	var shareButtonCallback: ((Boolean) -> Unit)? = null
 	private var sharePressed = false
+	// The double Create of the overlay's "Save clip": meant for the console, so it must
+	// not count as a press for the local screenshot.
+	private var shareCallbackMuted = false
+
+	/**
+	 * Double-taps Create, which on a PS5 with the default Create shortcuts saves the
+	 * recent gameplay (its length is set on the console). Two presses of
+	 * [BUTTON_TAP_MS] with [CREATE_DOUBLE_GAP_MS] between them, well inside the
+	 * console's double-press window.
+	 */
+	fun sendCreateDoubleTap()
+	{
+		val mask = ControllerState.BUTTON_SHARE
+		cancelCreateDouble()
+		tapReleases.remove(mask)?.let { mainHandler.removeCallbacks(it) }
+		shareCallbackMuted = true
+		setKeyButton(mask, true)
+		val steps = listOf(
+			BUTTON_TAP_MS to Runnable { setKeyButton(mask, false) },
+			BUTTON_TAP_MS + CREATE_DOUBLE_GAP_MS to Runnable { setKeyButton(mask, true) },
+			2 * BUTTON_TAP_MS + CREATE_DOUBLE_GAP_MS to Runnable {
+				setKeyButton(mask, false)
+				createDoubleSteps.clear()
+				shareCallbackMuted = false
+			})
+		for((delay, step) in steps)
+		{
+			createDoubleSteps.add(step)
+			mainHandler.postDelayed(step, delay)
+		}
+	}
+
+	private val createDoubleSteps = mutableListOf<Runnable>()
+
+	// Drops a double Create still in progress (a new one, a Create tap, a reset).
+	private fun cancelCreateDouble()
+	{
+		if(createDoubleSteps.isEmpty())
+			return
+		createDoubleSteps.forEach { mainHandler.removeCallbacks(it) }
+		createDoubleSteps.clear()
+		setKeyButton(ControllerState.BUTTON_SHARE, false)
+		shareCallbackMuted = false
+	}
 
 	private fun controllerStateUpdated()
 	{
@@ -437,7 +485,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		if(share != sharePressed)
 		{
 			sharePressed = share
-			shareButtonCallback?.invoke(share)
+			if(!shareCallbackMuted)
+				shareButtonCallback?.invoke(share)
 		}
 	}
 
@@ -567,6 +616,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		const val BUTTON_TAP_MS = 100L
 		// Held PS: the console goes to the home screen instead of the control center.
 		const val PS_HOLD_MS = 1500L
+		// Between the two presses of a double Create.
+		const val CREATE_DOUBLE_GAP_MS = 120L
 		// Long enough for three buttons pressed together; short enough that a
 		// lone Options/Share press is not felt as a delay.
 		private const val COMBO_WINDOW_MS = 120L
