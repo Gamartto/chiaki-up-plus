@@ -431,33 +431,44 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	 */
 	var shareButtonCallback: ((Boolean) -> Unit)? = null
 	private var sharePressed = false
-	// The double Create of the overlay's "Save clip": meant for the console, so it must
-	// not count as a press for the local screenshot.
+	// The Create gestures of the overlay's capture buttons: meant for the console, so
+	// they must not count as a press for the local screenshot.
 	private var shareCallbackMuted = false
 
 	/**
-	 * Double-taps Create, which on a PS5 with the default Create shortcuts saves the
-	 * recent gameplay (its length is set on the console). Two presses of
-	 * [BUTTON_TAP_MS] with [CREATE_DOUBLE_GAP_MS] between them, well inside the
-	 * console's double-press window.
+	 * Sends Create to the console as [gesture] for a capture button of the overlay: a
+	 * press of [BUTTON_TAP_MS], a hold of [CREATE_HOLD_MS], or two presses with
+	 * [CREATE_DOUBLE_GAP_MS] between them, well inside the console's double-press
+	 * window. What it does is the console's Create shortcut for that gesture. None of it
+	 * counts as a press for the local screenshot.
 	 */
-	fun sendCreateDoubleTap()
+	fun sendCreateGesture(gesture: com.gameblabla.chiaki.common.CreateGesture)
 	{
 		val mask = ControllerState.BUTTON_SHARE
+		val steps = when(gesture)
+		{
+			com.gameblabla.chiaki.common.CreateGesture.OFF -> return
+			com.gameblabla.chiaki.common.CreateGesture.PRESS -> listOf(BUTTON_TAP_MS to false)
+			com.gameblabla.chiaki.common.CreateGesture.HOLD -> listOf(CREATE_HOLD_MS to false)
+			com.gameblabla.chiaki.common.CreateGesture.DOUBLE -> listOf(
+				BUTTON_TAP_MS to false,
+				BUTTON_TAP_MS + CREATE_DOUBLE_GAP_MS to true,
+				2 * BUTTON_TAP_MS + CREATE_DOUBLE_GAP_MS to false)
+		}
 		cancelCreateDouble()
 		tapReleases.remove(mask)?.let { mainHandler.removeCallbacks(it) }
 		shareCallbackMuted = true
 		setKeyButton(mask, true)
-		val steps = listOf(
-			BUTTON_TAP_MS to Runnable { setKeyButton(mask, false) },
-			BUTTON_TAP_MS + CREATE_DOUBLE_GAP_MS to Runnable { setKeyButton(mask, true) },
-			2 * BUTTON_TAP_MS + CREATE_DOUBLE_GAP_MS to Runnable {
-				setKeyButton(mask, false)
-				createDoubleSteps.clear()
-				shareCallbackMuted = false
-			})
-		for((delay, step) in steps)
-		{
+		steps.forEachIndexed { i, (delay, pressed) ->
+			val last = i == steps.size - 1
+			val step = Runnable {
+				setKeyButton(mask, pressed)
+				if(last)
+				{
+					createDoubleSteps.clear()
+					shareCallbackMuted = false
+				}
+			}
 			createDoubleSteps.add(step)
 			mainHandler.postDelayed(step, delay)
 		}
@@ -465,7 +476,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 
 	private val createDoubleSteps = mutableListOf<Runnable>()
 
-	// Drops a double Create still in progress (a new one, a Create tap, a reset).
+	// Drops a Create gesture still in progress (a new one, a Create tap, a reset).
 	private fun cancelCreateDouble()
 	{
 		if(createDoubleSteps.isEmpty())
@@ -618,6 +629,8 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		const val PS_HOLD_MS = 1500L
 		// Between the two presses of a double Create.
 		const val CREATE_DOUBLE_GAP_MS = 120L
+		// A held Create: PlayStation documents about three seconds for the screenshot.
+		const val CREATE_HOLD_MS = 3500L
 		// Long enough for three buttons pressed together; short enough that a
 		// lone Options/Share press is not felt as a delay.
 		private const val COMBO_WINDOW_MS = 120L

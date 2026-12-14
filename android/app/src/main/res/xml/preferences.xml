@@ -72,12 +72,17 @@
             app:icon="@drawable/ic_codec"
             android:defaultValue="true" />
 
-        <SwitchPreference
-            app:key="@string/preferences_overlay_clip_button_key"
-            app:title="@string/preferences_overlay_clip_button_title"
-            app:summary="@string/preferences_overlay_clip_button_summary"
+        <ListPreference
+            app:key="@string/preferences_overlay_screenshot_gesture_key"
+            app:title="@string/preferences_overlay_screenshot_gesture_title"
             app:icon="@drawable/ic_codec"
-            android:defaultValue="true" />
+            android:defaultValue="hold" />
+
+        <ListPreference
+            app:key="@string/preferences_overlay_clip_gesture_key"
+            app:title="@string/preferences_overlay_clip_gesture_title"
+            app:icon="@drawable/ic_codec"
+            android:defaultValue="double" />
 
         <SwitchPreference
             app:key="@string/preferences_fsr_key"

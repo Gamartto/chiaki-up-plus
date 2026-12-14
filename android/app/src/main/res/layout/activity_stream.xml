@@ -200,6 +200,12 @@
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
+                            android:id="@+id/overlayConsoleScreenshotButton"
+                            style="@style/StreamMenu.Button"
+                            android:visibility="gone"
+                            android:text="@string/stream_overlay_console_screenshot" />
+
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/overlayClipButton"
                             style="@style/StreamMenu.Button"
                             android:visibility="gone"

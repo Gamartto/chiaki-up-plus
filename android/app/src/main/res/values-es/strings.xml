@@ -243,7 +243,13 @@
     <string name="stream_console_busy_retry">La consola todavía está liberando la sesión anterior. Reintentando…</string>
     <string name="preferences_ps_overlay_title">El botón PS abre el overlay</string>
     <string name="preferences_ps_overlay_summary">El botón PS de un mando físico, el combo Start + Select y el botón PS oculto abren el overlay del stream en lugar de ir a la consola. El overlay tiene su propio botón PS: tócalo para el centro de control y mantenlo para ir al inicio. El PS de los controles en pantalla siempre va a la consola. Desactivado, el PS va directo a la consola. Se aplica al instante.</string>
-    <string name="preferences_overlay_clip_button_title">Guardar clip en el overlay del stream</string>
-    <string name="preferences_overlay_clip_button_summary">Solo PS5. Agrega "Guardar clip" al overlay: presiona Create dos veces, lo que guarda tu partida reciente con la duración configurada en la consola (30 segundos por defecto; se cambia en Ajustes › Capturas y transmisiones › Capturas › Atajos del botón Create). Si allí Create tiene otro modo de atajos, el doble toque hace lo que diga ese modo. No toma captura en este dispositivo. Se aplica al instante.</string>
+    <string name="preferences_overlay_screenshot_gesture_title">Overlay: Captura en consola</string>
+    <string name="preferences_overlay_clip_gesture_title">Overlay: Guardar clip</string>
+    <string name="preferences_create_gesture_off">Desactivado (botón oculto)</string>
+    <string name="preferences_create_gesture_press">Presionar Create</string>
+    <string name="preferences_create_gesture_hold">Mantener Create</string>
+    <string name="preferences_create_gesture_double">Presionar Create dos veces</string>
+    <string name="preferences_create_gesture_hint">Solo PS5. Elige el gesto que hace esto en tu consola (Ajustes › Capturas y transmisiones › Capturas › Atajos del botón Create). Solo afecta al botón del overlay; el Create del mando no cambia. Se aplica al instante.</string>
     <string name="stream_overlay_save_clip">Guardar clip</string>
+    <string name="stream_overlay_console_screenshot">Captura en consola</string>
 </resources>
