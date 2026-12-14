@@ -327,6 +327,19 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getBoolean(hdrStreamButtonKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(hdrStreamButtonKey, value).apply() }
 
+	// The capture buttons of the stream overlay (PS5): which Create gesture each one
+	// sends. The defaults are the console's standard shortcuts (hold = screenshot,
+	// double press = recent gameplay).
+	val overlayScreenshotGestureKey get() = resources.getString(R.string.preferences_overlay_screenshot_gesture_key)
+	var overlayScreenshotGesture
+		get() = CreateGesture.fromValue(sharedPreferences.getString(overlayScreenshotGestureKey, null)) ?: CreateGesture.HOLD
+		set(value) { sharedPreferences.edit().putString(overlayScreenshotGestureKey, value.value).apply() }
+
+	val overlayClipGestureKey get() = resources.getString(R.string.preferences_overlay_clip_gesture_key)
+	var overlayClipGesture
+		get() = CreateGesture.fromValue(sharedPreferences.getString(overlayClipGestureKey, null)) ?: CreateGesture.DOUBLE
+		set(value) { sharedPreferences.edit().putString(overlayClipGestureKey, value.value).apply() }
+
 	val hdrModeKey get() = resources.getString(R.string.preferences_hdr_key)
 	var hdrMode: HdrMode
 		get() = HdrMode.fromValue(sharedPreferences.getString(hdrModeKey, null))

@@ -582,6 +582,16 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			.show()
 	}
 
+	private fun updateCaptureButtons()
+	{
+		val ps5 = viewModel.session.connectInfo.ps5
+		val preferences = Preferences(this)
+		binding.overlayConsoleScreenshotButton.visibility =
+			if(ps5 && preferences.overlayScreenshotGesture != com.gameblabla.chiaki.common.CreateGesture.OFF) View.VISIBLE else View.GONE
+		binding.overlayClipButton.visibility =
+			if(ps5 && preferences.overlayClipGesture != com.gameblabla.chiaki.common.CreateGesture.OFF) View.VISIBLE else View.GONE
+	}
+
 	private fun updateHdrButton()
 	{
 		val session = viewModel.session
@@ -988,6 +998,17 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			hideOverlay()
 			true
 		}
+		// Console captures: Create sent as the gesture chosen in Settings for each, since
+		// what each gesture does is set on the console. Closing first lets the game play
+		// on screen while the console captures it.
+		binding.overlayConsoleScreenshotButton.setOnClickListener {
+			input.sendCreateGesture(Preferences(this).overlayScreenshotGesture)
+			hideOverlay()
+		}
+		binding.overlayClipButton.setOnClickListener {
+			input.sendCreateGesture(Preferences(this).overlayClipGesture)
+			hideOverlay()
+		}
 		// The copy is taken from the video surface, so the overlay is never in it.
 		binding.overlayScreenshotButton.setOnClickListener {
 			hideOverlay()
@@ -1040,6 +1061,7 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			// The hotspot sits above everything and would steal touches from the overlay.
 			binding.hiddenPsHotspot.visibility = View.GONE
 			updateHdrButton()
+			updateCaptureButtons()
 			updateBitrateButton()
 			updateStatsButton()
 			binding.overlay.isVisible = true

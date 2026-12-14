@@ -64,7 +64,8 @@ class SettingsScreenTest
 			assertNotNull("$key should exist", preference)
 			assertTrue("$key should be a switch", preference is SwitchPreference)
 		}
-		for(key in listOf("stream_resolution", "stream_fps", "stream_codec", "stream_hdr", "screenshot_mode", "touchpad_overlay"))
+		for(key in listOf("stream_resolution", "stream_fps", "stream_codec", "stream_hdr", "screenshot_mode", "touchpad_overlay",
+				"overlay_screenshot_gesture", "overlay_clip_gesture"))
 		{
 			val preference = screen.findPreference<androidx.preference.Preference>(key)
 			assertNotNull("$key should exist", preference)

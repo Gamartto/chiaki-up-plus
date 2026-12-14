@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.preference.*
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.gameblabla.chiaki.R
+import com.gameblabla.chiaki.common.CreateGesture
 import com.gameblabla.chiaki.common.HdrMode
 import com.gameblabla.chiaki.common.HdrSupport
 import com.gameblabla.chiaki.common.Preferences
@@ -78,7 +79,13 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		}),
 		preferences.touchpadOverlayKey to Binding({ preferences.touchpadOverlay }, { v: String -> preferences.touchpadOverlay = v }),
 		preferences.hiddenPsPositionKey to Binding({ preferences.hiddenPsPosition }, { v: String -> preferences.hiddenPsPosition = v }),
-		preferences.hiddenPsVisibilityKey to Binding({ preferences.hiddenPsVisibility }, { v: String -> preferences.hiddenPsVisibility = v })
+		preferences.hiddenPsVisibilityKey to Binding({ preferences.hiddenPsVisibility }, { v: String -> preferences.hiddenPsVisibility = v }),
+		preferences.overlayScreenshotGestureKey to Binding({ preferences.overlayScreenshotGesture.value }, { v: String ->
+			CreateGesture.fromValue(v)?.let { preferences.overlayScreenshotGesture = it }
+		}),
+		preferences.overlayClipGestureKey to Binding({ preferences.overlayClipGesture.value }, { v: String ->
+			CreateGesture.fromValue(v)?.let { preferences.overlayClipGesture = it }
+		})
 	)
 
 	private val ints = mapOf(
@@ -159,6 +166,16 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 			it.entryValues = ScreenshotTrigger.Mode.values().map { mode -> mode.value }.toTypedArray()
 			it.entries = arrayOf(getString(R.string.preferences_screenshot_mode_hold), getString(R.string.preferences_screenshot_mode_press))
 		}
+
+		// The chosen gesture, then where the console says what that gesture does.
+		for(key in listOf(preferences.overlayScreenshotGestureKey, preferences.overlayClipGestureKey))
+			preferenceScreen.findPreference<ListPreference>(key)?.let {
+				it.entryValues = CreateGesture.values().map { gesture -> gesture.value }.toTypedArray()
+				it.entries = CreateGesture.values().map { gesture -> getString(gesture.title) }.toTypedArray()
+				it.summaryProvider = Preference.SummaryProvider<ListPreference> { pref ->
+					"${pref.entry ?: ""}\n${getString(R.string.preferences_create_gesture_hint)}"
+				}
+			}
 
 		preferenceScreen.findPreference<ListPreference>(preferences.hdrModeKey)?.let {
 			it.entryValues = HdrMode.values().map { mode -> mode.value }.toTypedArray()

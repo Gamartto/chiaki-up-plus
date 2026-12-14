@@ -5,6 +5,14 @@ each entry says which upstream release it was rebased on.
 
 ## Unreleased
 
+- **Console captures** in the stream overlay (PS5): "Console screenshot" and "Save
+  clip" send Create to the console. What each Create gesture does is set on the
+  console (Captures › Shortcuts for Create Button) and the app cannot read it, so
+  Settings has a list for each button: press, hold, press twice, or off (hidden).
+  The defaults follow the console's standard shortcuts: hold for the screenshot,
+  press twice for the recent gameplay (whose length is also set on the console).
+  Only the overlay buttons; the controller's own Create is unchanged. Neither
+  triggers the screenshot on this device.
 - **Stream overlay, full screen**: the stream menu is now an overlay over the whole
   screen, with the game dimmed behind it. A header shows the console, what is
   streaming and the live bitrate and ping, next to a **Disconnect** button. Three
