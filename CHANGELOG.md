@@ -3,7 +3,7 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
-## Unreleased
+## 1.7.2
 
 - **Console captures** in the stream overlay (PS5): "Console screenshot" and "Save
   clip" send Create to the console. What each Create gesture does is set on the
