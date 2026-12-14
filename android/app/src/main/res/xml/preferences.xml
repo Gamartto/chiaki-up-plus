@@ -162,7 +162,7 @@
             app:key="@string/preferences_ps_overlay_key"
             app:title="@string/preferences_ps_overlay_title"
             app:summary="@string/preferences_ps_overlay_summary"
-            app:defaultValue="true"
+            app:defaultValue="false"
             app:icon="@drawable/ic_gamepad" />
 
         <SwitchPreference
