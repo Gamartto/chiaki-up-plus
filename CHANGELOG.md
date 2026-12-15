@@ -3,6 +3,8 @@
 The app keeps upstream's numbering out of the way: this fork starts at 1.0.0 and
 each entry says which upstream release it was rebased on.
 
+## Unreleased
+
 ## 1.7.4
 
 - **Discovery follows the network** (new setting, on by default): the console search
