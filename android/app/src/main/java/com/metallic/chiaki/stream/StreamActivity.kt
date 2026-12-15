@@ -79,9 +79,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		super.onCreate(null)
 		supportFragmentManager.addFragmentOnAttachListener { _, fragment -> onControlsFragment(fragment) }
 
-		// The video profile is read here rather than trusted from the intent: a
-		// mid-session bitrate change saves the preference and recreates the
-		// activity, and this is what makes the new ceiling take effect.
+		// The video profile is read here rather than trusted from the intent: it is
+		// the one in Settings (a bitrate change in the stream saves it there too).
 		val connectInfo = IntentCompat.getParcelableExtra(intent, EXTRA_CONNECT_INFO, ConnectInfo::class.java)?.let {
 			it.copy(videoProfile = Preferences(this).videoProfile(it.ps5))
 		}
@@ -571,6 +570,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					// the previous session, hence the grace delay.
 					// The new profile is stored before waiting: if the screen is paused
 					// meanwhile, onResume reconnects with it.
+					// A reconnect still waiting (HDR switch, console busy) is replaced.
+					reconnectHandler.removeCallbacksAndMessages(null)
 					viewModel.session.shutdownForProfile(preferences.videoProfile(viewModel.session.connectInfo.ps5))
 					hideOverlay()
 					showReconnectCard(if(mbps <= 0) getString(R.string.stream_reconnecting)
@@ -909,6 +910,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	override fun onPause()
 	{
 		screenResumed = false
+		// A release that never arrives must not keep that button swallowed.
+		overlayCloseKey = null
 		refreshStatsPolling()
 		// A reconnect still waiting would reopen the session in the background.
 		reconnectHandler.removeCallbacksAndMessages(null)
@@ -933,6 +936,12 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	override fun onDestroy()
 	{
+		// Started without a console (onCreate finished early): nothing was set up.
+		if(!::viewModel.isInitialized)
+		{
+			super.onDestroy()
+			return
+		}
 		lossSimulationListener?.let { Preferences(this).unregisterListener(it) }
 		lossSimulationListener = null
 		reconnectHandler.removeCallbacksAndMessages(null)
@@ -963,6 +972,20 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	private var screenResumed = false
 	// A (confirm) went down while the overlay was up; the click happens on its release.
 	private var overlayConfirmArmed = false
+	// The key that closed the overlay, swallowed until its release.
+	private var overlayCloseKey: Int? = null
+
+	private fun isInOverlay(view: View?): Boolean
+	{
+		var v: View? = view
+		while(v != null)
+		{
+			if(v === binding.overlay)
+				return true
+			v = v.parent as? View
+		}
+		return false
+	}
 
 	// Back closes the overlay; with the overlay closed it does what it always did.
 	private val overlayBackCallback = object: androidx.activity.OnBackPressedCallback(false)
@@ -1056,6 +1079,9 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			viewModel.input.reset()
 			viewModel.input.suppressed = true
 			binding.overlay.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+			// The on-screen controls behind it are clickable, hence focusable: the
+			// controller's focus must stay in the overlay.
+			binding.controlsContainer.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
 			// Last opening's numbers would show until the first new sample.
 			binding.overlayStatus.text = videoLabel()
 			// The hotspot sits above everything and would steal touches from the overlay.
@@ -1095,19 +1121,14 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 		// would press Disconnect behind the game.
 		binding.overlay.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
 		currentFocus?.clearFocus()
+		binding.controlsContainer.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
 		if(Preferences(this).hiddenPsEnabled && hotspotFits)
 			binding.hiddenPsHotspot.visibility = View.VISIBLE
-		binding.overlay.animate()
-			.alpha(0.0f)
-			.setListener(object: AnimatorListenerAdapter()
-			{
-				override fun onAnimationEnd(animation: Animator)
-				{
-					// Also called when a quick reopen cancels this fade: then it stays.
-					if(!overlayShown)
-						binding.overlay.isGone = true
-				}
-			})
+		// Gone at once: during a fade it would still take the touches meant for the
+		// game, Disconnect included.
+		binding.overlay.animate().setListener(null).cancel()
+		binding.overlay.alpha = 0.0f
+		binding.overlay.isGone = true
 		refreshStatsPolling()
 		hideSystemUI()
 	}
@@ -1133,8 +1154,24 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 			KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_C, KeyEvent.KEYCODE_BUTTON_B ->
 			{
 				if(down && event.repeatCount == 0)
+				{
+					// Its repeats and release come after the overlay is gone and are
+					// not for the console.
+					overlayCloseKey = event.keyCode
 					hideOverlay()
+				}
 				return true
+			}
+			KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+			KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT ->
+			{
+				// No focus in the overlay yet (opened by touch): the first move lands on PS.
+				if(!isInOverlay(currentFocus))
+				{
+					if(down)
+						binding.overlayPsButton.requestFocusFromTouch()
+					return true
+				}
 			}
 			KeyEvent.KEYCODE_BUTTON_A ->
 			{
@@ -1150,8 +1187,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					// Held A on the PS tile is the held PS (home screen), as a long touch is.
 					if(focused === binding.overlayPsButton && event.eventTime - event.downTime >= OVERLAY_LONG_PRESS_MS)
 						focused.performLongClick()
-					else if(focused != null && focused !== binding.overlay)
-						focused.performClick()
+					else if(focused !== binding.overlay && isInOverlay(focused))
+						focused?.performClick()
 					else
 						binding.overlayPsButton.requestFocusFromTouch()
 				}
@@ -1392,6 +1429,13 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean
 	{
+		val closeKey = overlayCloseKey
+		if(closeKey != null && event.keyCode == closeKey)
+		{
+			if(event.action == KeyEvent.ACTION_UP)
+				overlayCloseKey = null
+			return true
+		}
 		if(overlayShown)
 			return dispatchOverlayKey(event)
 		return viewModel.input.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)

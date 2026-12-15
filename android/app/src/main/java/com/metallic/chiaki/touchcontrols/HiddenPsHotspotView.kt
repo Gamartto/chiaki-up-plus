@@ -225,6 +225,14 @@ class HiddenPsHotspotView @JvmOverloads constructor(
 		}
 	}
 
+	// Hidden mid-hold (the overlay opened): the hold must not finish into a PS.
+	override fun onVisibilityChanged(changedView: android.view.View, visibility: Int)
+	{
+		super.onVisibilityChanged(changedView, visibility)
+		if(visibility != VISIBLE)
+			cancelHold()
+	}
+
 	private fun cancelHold()
 	{
 		setHolding(false)
