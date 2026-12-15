@@ -193,6 +193,8 @@ fun importSettingsFromUri(activity: Activity, uri: Uri, disposable: CompositeDis
 				KEY_FORMAT -> format = reader.nextString()
 				KEY_VERSION -> version = reader.nextInt()
 				KEY_SETTINGS -> settingsValue = reader.readJsonValue()
+				// A key from a newer version of the app: not ours to read.
+				else -> reader.skipValue()
 			}
 		}
 		reader.endObject()
