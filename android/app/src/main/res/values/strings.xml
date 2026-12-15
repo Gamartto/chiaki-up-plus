@@ -294,7 +294,7 @@
     <string name="stream_console_busy_retry">The console is still releasing the last session. Trying again\u2026</string>
     <string name="preferences_ps_overlay_key" translatable="false">ps_opens_overlay</string>
     <string name="preferences_ps_overlay_title">PS button opens the overlay</string>
-    <string name="preferences_ps_overlay_summary">The PS button of a physical controller, the Start + Select combo and the hidden PS button open the stream overlay instead of going to the console. The overlay has its own PS button: tap it for the control center, hold it for the home screen. The PS button of the on-screen controls always goes to the console. Off sends PS straight to the console. Applies immediately.</string>
+    <string name="preferences_ps_overlay_summary">The PS button of a physical controller opens the stream overlay instead of going to the console. The overlay has its own PS button: tap it for the control center, hold it for the home screen. A swipe from the edge always opens the overlay; the Start + Select combo, the hidden PS button and the on-screen controls always send PS to the console. Off: the overlay only opens with the swipe. Applies immediately.</string>
     <string name="preferences_overlay_screenshot_gesture_key" translatable="false">overlay_screenshot_gesture</string>
     <string name="preferences_overlay_clip_gesture_key" translatable="false">overlay_clip_gesture</string>
     <string name="preferences_overlay_screenshot_gesture_title">Overlay: Console screenshot</string>

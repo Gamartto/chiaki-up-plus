@@ -245,7 +245,7 @@ class Preferences(context: Context)
 	// The PS button opens the stream overlay, which has its own PS button for the console.
 	val psOpensOverlayKey get() = resources.getString(R.string.preferences_ps_overlay_key)
 	var psOpensOverlay
-		get() = sharedPreferences.getBoolean(psOpensOverlayKey, true)
+		get() = sharedPreferences.getBoolean(psOpensOverlayKey, false)
 		set(value) { sharedPreferences.edit().putBoolean(psOpensOverlayKey, value).apply() }
 
 	val statsEnabledKey get() = resources.getString(R.string.preferences_stats_enabled_key)
