@@ -306,4 +306,7 @@
     <string name="preferences_create_gesture_hint">PS5 only. Pick the gesture that does this on your console (Settings › Captures and Broadcasts › Captures › Shortcuts for Create Button). Only the overlay button; the controller\'s own Create is not changed. Applies immediately.</string>
     <string name="stream_overlay_save_clip">Save clip</string>
     <string name="stream_overlay_console_screenshot">Console screenshot</string>
+    <string name="preferences_discovery_follow_network_key" translatable="false">discovery_follow_network</string>
+    <string name="preferences_discovery_follow_network_title">Discovery follows the network</string>
+    <string name="preferences_discovery_follow_network_summary">Searches again on its own when the Wi-Fi reconnects or changes, so consoles keep showing up without turning Wi-Fi off and on, and searches on the subnet\'s own broadcast address, which also reaches the consoles with a VPN that leaves the local network out. Off: one search on 255.255.255.255, as before. Applies when the console list opens.</string>
 </resources>

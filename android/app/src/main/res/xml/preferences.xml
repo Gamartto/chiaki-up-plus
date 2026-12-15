@@ -14,6 +14,13 @@
             app:icon="@drawable/ic_console_simple"/>
 
         <SwitchPreference
+            app:key="@string/preferences_discovery_follow_network_key"
+            app:title="@string/preferences_discovery_follow_network_title"
+            app:summary="@string/preferences_discovery_follow_network_summary"
+            app:icon="@drawable/ic_discover_on"
+            android:defaultValue="true" />
+
+        <SwitchPreference
             app:key="@string/preferences_auto_connect_enabled_key"
             app:title="@string/preferences_auto_connect_enabled_title"
             app:summary="@string/preferences_auto_connect_enabled_summary"

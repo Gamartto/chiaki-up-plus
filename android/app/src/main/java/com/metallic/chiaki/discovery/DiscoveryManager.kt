@@ -75,6 +75,24 @@ class DiscoveryManager
 
 	val discoveredHosts: Observable<List<DiscoveryHost>> get() = discoveredHostsSubjectDebounced
 
+	private val defaultSendAddr get() = InetSocketAddress("255.255.255.255", PORT)
+	private var sendAddr = defaultSendAddr
+
+	/**
+	 * The local network changed (or [broadcast] is null: none, or not followed). The
+	 * service is opened again on it, sending to its broadcast address, so a reconnect
+	 * or a band change does not leave discovery on the old network. The hosts already
+	 * found stay listed while the new service finds them again.
+	 */
+	fun networkChanged(broadcast: java.net.InetAddress?)
+	{
+		sendAddr = broadcast?.let { InetSocketAddress(it, PORT) } ?: defaultSendAddr
+		val service = discoveryService ?: return
+		service.dispose()
+		discoveryService = null
+		updateService(keepHosts = true)
+	}
+
 	fun resume()
 	{
 		paused = false
@@ -103,15 +121,16 @@ class DiscoveryManager
 		DiscoveryService.wakeup(discoveryService, host, credential, ps5)
 	}
 
-	private fun updateService()
+	private fun updateService(keepHosts: Boolean = false)
 	{
 		if(active && !paused && discoveryService == null)
 		{
-			discoveredHostsSubjectRaw.onNext(listOf())
+			if(!keepHosts)
+				discoveredHostsSubjectRaw.onNext(listOf())
 			try
 			{
 				discoveryService = DiscoveryService(DiscoveryServiceOptions(
-					HOSTS_MAX, DROP_PINGS, PING_MS, InetSocketAddress("255.255.255.255", PORT)
+					HOSTS_MAX, DROP_PINGS, PING_MS, sendAddr
 				), discoveredHostsSubjectRaw::onNext)
 			}
 			catch(e: CreateError)

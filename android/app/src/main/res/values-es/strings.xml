@@ -252,4 +252,6 @@
     <string name="preferences_create_gesture_hint">Solo PS5. Elige el gesto que hace esto en tu consola (Ajustes › Capturas y transmisiones › Capturas › Atajos del botón Create). Solo afecta al botón del overlay; el Create del mando no cambia. Se aplica al instante.</string>
     <string name="stream_overlay_save_clip">Guardar clip</string>
     <string name="stream_overlay_console_screenshot">Captura en consola</string>
+    <string name="preferences_discovery_follow_network_title">La detección sigue a la red</string>
+    <string name="preferences_discovery_follow_network_summary">Vuelve a buscar sola cuando el Wi-Fi se reconecta o cambia, así las consolas siguen apareciendo sin apagar y prender el Wi-Fi, y busca con la dirección de broadcast de la propia subred, que también llega a las consolas con una VPN que deja fuera la red local. Desactivado: una sola búsqueda en 255.255.255.255, como antes. Se aplica al abrir la lista de consolas.</string>
 </resources>

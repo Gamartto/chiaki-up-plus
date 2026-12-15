@@ -115,6 +115,12 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getBoolean(discoveryEnabledKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(discoveryEnabledKey, value).apply() }
 
+	// Discovery follows the local network (restart on change, subnet broadcast).
+	val discoveryFollowNetworkKey get() = resources.getString(R.string.preferences_discovery_follow_network_key)
+	var discoveryFollowNetwork
+		get() = sharedPreferences.getBoolean(discoveryFollowNetworkKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(discoveryFollowNetworkKey, value).apply() }
+
 	val onScreenControlsEnabledKey get() = resources.getString(R.string.preferences_on_screen_controls_enabled_key)
 	var onScreenControlsEnabled
 		get() = sharedPreferences.getBoolean(onScreenControlsEnabledKey, true)

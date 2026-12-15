@@ -2,6 +2,7 @@
 
 package com.gameblabla.chiaki.main
 
+import com.gameblabla.chiaki.discovery.DiscoveryNetworkWatcher
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
@@ -203,7 +204,18 @@ class MainActivity : AppCompatActivity()
 	override fun onStart()
 	{
 		super.onStart()
+		// Read here so a change in Settings applies on the way back to the list.
+		if(Preferences(this).discoveryFollowNetwork)
+			discoveryNetworkWatcher.start()
+		else
+			viewModel.discoveryManager.networkChanged(null)
 		viewModel.discoveryManager.resume()
+	}
+
+	private val discoveryNetworkWatcher by lazy {
+		DiscoveryNetworkWatcher(applicationContext) { broadcast ->
+			viewModel.discoveryManager.networkChanged(broadcast)
+		}
 	}
 
 	override fun onStop()
@@ -221,6 +233,7 @@ class MainActivity : AppCompatActivity()
 				autoConnectAttempted = true
 		}
 		autoConnectRunnable = null
+		discoveryNetworkWatcher.stop()
 		viewModel.discoveryManager.pause()
 	}
 

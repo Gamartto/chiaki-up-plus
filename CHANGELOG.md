@@ -5,6 +5,13 @@ each entry says which upstream release it was rebased on.
 
 ## Unreleased
 
+- **Discovery follows the network** (new setting, on by default): the console search
+  starts again on its own when the Wi-Fi reconnects or changes, so consoles no longer
+  disappear until Wi-Fi is turned off and on, and it sends to the subnet's own
+  broadcast address (for example 192.168.1.255), which also reaches the consoles
+  with a VPN that leaves the local network out. Off keeps the single search on
+  255.255.255.255.
+
 ## 1.7.3
 
 - The Start + Select combo and the hidden PS button send PS to the console again
