@@ -38,6 +38,8 @@ class DiscoveryManager
 		const val PORT = 987
 
 		const val DEBOUNCE_EMPTY_MS = 1000L
+		// After a network change: (DROP_PINGS + 1) pings, the time a console has to answer.
+		val KEPT_HOSTS_MS = ((DROP_PINGS + 1U) * PING_MS).toLong()
 	}
 
 	private var discoveryService: DiscoveryService? = null
@@ -87,10 +89,27 @@ class DiscoveryManager
 	fun networkChanged(broadcast: java.net.InetAddress?)
 	{
 		sendAddr = broadcast?.let { InetSocketAddress(it, PORT) } ?: defaultSendAddr
-		val service = discoveryService ?: return
-		service.dispose()
+		// Also when an earlier start failed: a new network is a new chance.
+		if(!active || paused)
+			return
+		discoveryService?.dispose()
 		discoveryService = null
 		updateService(keepHosts = true)
+		// A new service only reports when it finds something, so on a network without
+		// consoles the kept hosts would stay forever: they go after the time a console
+		// has to answer, unless the new service reports first.
+		mainHandler.removeCallbacks(clearKeptHosts)
+		mainHandler.postDelayed(clearKeptHosts, KEPT_HOSTS_MS)
+	}
+
+	private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+	private val clearKeptHosts = Runnable { discoveredHostsSubjectRaw.onNext(listOf()) }
+
+	// From the native discovery thread: the first report of a service ends the grace.
+	private fun hostsReported(hosts: List<DiscoveryHost>)
+	{
+		mainHandler.post { mainHandler.removeCallbacks(clearKeptHosts) }
+		discoveredHostsSubjectRaw.onNext(hosts)
 	}
 
 	fun resume()
@@ -131,7 +150,7 @@ class DiscoveryManager
 			{
 				discoveryService = DiscoveryService(DiscoveryServiceOptions(
 					HOSTS_MAX, DROP_PINGS, PING_MS, sendAddr
-				), discoveredHostsSubjectRaw::onNext)
+				), ::hostsReported)
 			}
 			catch(e: CreateError)
 			{
@@ -140,6 +159,7 @@ class DiscoveryManager
 		}
 		else if((!active || paused) && discoveryService != null)
 		{
+			mainHandler.removeCallbacks(clearKeptHosts)
 			val service = discoveryService ?: return
 			service.dispose()
 			discoveryService = null

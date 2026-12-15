@@ -78,7 +78,9 @@ class DiscoveryNetworkWatcher(context: Context, private val onChange: (InetAddre
 	// Every settled change restarts discovery, also a reconnect to the same subnet:
 	// the socket opened before it may be the stale one.
 	private val settleRunnable = Runnable {
-		val current = networks.values.firstOrNull { it != null }
+		// The network Android uses by default, if it is one of ours; else the first.
+		val default = connectivity?.activeNetwork?.let { networks[it] }
+		val current = default ?: networks.values.firstOrNull { it != null }
 		Log.i(TAG, "Discovery network: ${current?.hostAddress ?: "none (255.255.255.255)"}")
 		onChange(current)
 	}
@@ -103,6 +105,9 @@ class DiscoveryNetworkWatcher(context: Context, private val onChange: (InetAddre
 		{
 			connectivity.registerNetworkCallback(request, callback, handler)
 			registered = true
+			// With no Wi-Fi or Ethernet at all no callback ever comes: settle anyway, so
+			// a broadcast address from a network that went away meanwhile is dropped.
+			settle()
 		}
 		catch(e: RuntimeException)
 		{
