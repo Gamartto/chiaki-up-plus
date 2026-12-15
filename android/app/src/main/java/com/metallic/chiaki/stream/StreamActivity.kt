@@ -910,6 +910,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 	override fun onPause()
 	{
 		screenResumed = false
+		// A release that never arrives must not keep that button swallowed.
+		overlayCloseKey = null
 		refreshStatsPolling()
 		// A reconnect still waiting would reopen the session in the background.
 		reconnectHandler.removeCallbacksAndMessages(null)
@@ -1185,8 +1187,8 @@ class StreamActivity : AppCompatActivity(), View.OnSystemUiVisibilityChangeListe
 					// Held A on the PS tile is the held PS (home screen), as a long touch is.
 					if(focused === binding.overlayPsButton && event.eventTime - event.downTime >= OVERLAY_LONG_PRESS_MS)
 						focused.performLongClick()
-					else if(focused != null && focused !== binding.overlay)
-						focused.performClick()
+					else if(focused !== binding.overlay && isInOverlay(focused))
+						focused?.performClick()
 					else
 						binding.overlayPsButton.requestFocusFromTouch()
 				}
